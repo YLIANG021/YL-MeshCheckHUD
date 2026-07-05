@@ -376,7 +376,7 @@ class YLOMNIHUD_PT_meshcheck(bpy.types.Panel):
             depress=hud_active,
         )
         xray_button = action_row.row(align=True)
-        xray_button.enabled = check_settings.mode == 'CHECK'
+        xray_button.enabled = check_settings.mode == 'CHECK' and check_settings.show_overlay
         xray_button.prop(
             check_settings,
             "check_use_xray",

@@ -6,6 +6,7 @@ from gpu_extras.batch import batch_for_shader
 from mathutils import Vector
 
 from ..overlay.core import get_prefs
+from ..ui.blf_guard import draw_text
 from ..ui.draw_utils import draw_filled_rounded_rect
 from .logic import (
     get_focused_object,
@@ -140,7 +141,7 @@ def _draw_tag(label, left, top):
 
     blf.color(FONT_ID, *TAG_TEXT_COLOR)
     blf.position(FONT_ID, tag_left + TAG_PADDING_X, tag_bottom + TAG_PADDING_Y + TAG_TEXT_BASELINE_OFFSET_Y, 0)
-    blf.draw(FONT_ID, label)
+    draw_text(FONT_ID, label)
 
 
 def draw_callback_px():

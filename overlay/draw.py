@@ -4,6 +4,7 @@ import gpu
 
 from ..heatmap.logic import is_heatmap_active
 from .core import CACHE, get_prefs
+from ..ui.blf_guard import draw_text
 from ..ui.draw_utils import draw_filled_rounded_rect
 
 translate = bpy.app.translations.pgettext_iface
@@ -182,7 +183,7 @@ def draw_callback_px():
     current_x = x
     blf.color(font_id, 1.0, 1.0, 1.0, 1.0)
     blf.position(font_id, current_x, y, 0)
-    blf.draw(font_id, tris_text)
+    draw_text(font_id, tris_text)
     current_x += layout["tris_w"]
 
     if dims is not None:
@@ -190,27 +191,27 @@ def draw_callback_px():
         if prefs.use_axis_colors:
             blf.color(font_id, 1.0, 0.4, 0.4, 1.0)
             blf.position(font_id, current_x, y, 0)
-            blf.draw(font_id, x_text)
+            draw_text(font_id, x_text)
             current_x += layout["x_w"] + layout["sep_w"]
 
             blf.color(font_id, 0.6, 1.0, 0.4, 1.0)
             blf.position(font_id, current_x, y, 0)
-            blf.draw(font_id, y_text)
+            draw_text(font_id, y_text)
             current_x += layout["y_w"] + layout["sep_w"]
 
             blf.color(font_id, 0.4, 0.6, 1.0, 1.0)
             blf.position(font_id, current_x, y, 0)
-            blf.draw(font_id, z_text)
+            draw_text(font_id, z_text)
         else:
             blf.color(font_id, 1.0, 1.0, 1.0, 1.0)
             blf.position(font_id, current_x, y, 0)
-            blf.draw(font_id, x_text)
+            draw_text(font_id, x_text)
             current_x += layout["x_w"] + layout["sep_w"]
             blf.position(font_id, current_x, y, 0)
-            blf.draw(font_id, y_text)
+            draw_text(font_id, y_text)
             current_x += layout["y_w"] + layout["sep_w"]
             blf.position(font_id, current_x, y, 0)
-            blf.draw(font_id, z_text)
+            draw_text(font_id, z_text)
 
     if warning_text or selection_count_text:
         blf.size(font_id, warning_font_size)
@@ -219,12 +220,12 @@ def draw_callback_px():
         if warning_text:
             blf.color(font_id, 0.95, 0.78, 0.32, 0.9)
             blf.position(font_id, x, second_line_y, 0)
-            blf.draw(font_id, warning_text)
+            draw_text(font_id, warning_text)
 
         if selection_count_text:
             blf.color(font_id, 1.0, 1.0, 1.0, 0.92)
             blf.position(font_id, x + total_width - selection_count_width, second_line_y, 0)
-            blf.draw(font_id, selection_count_text)
+            draw_text(font_id, selection_count_text)
 
         blf.size(font_id, prefs.font_size)
 

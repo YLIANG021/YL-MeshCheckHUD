@@ -4,6 +4,7 @@ import gpu
 
 from ..overlay.core import get_prefs
 from .core import get_analysis_hud_payload
+from ..ui.blf_guard import draw_text
 from ..ui.draw_utils import draw_filled_rounded_rect
 
 
@@ -112,11 +113,11 @@ def draw_callback_px():
         label_color = VALUE_COLOR if item.get("is_neutral") else LABEL_COLOR
         blf.color(FONT_ID, *label_color)
         blf.position(FONT_ID, cursor_x, baseline_y, 0)
-        blf.draw(FONT_ID, item["label"])
+        draw_text(FONT_ID, item["label"])
 
         blf.color(FONT_ID, *VALUE_COLOR)
         blf.position(FONT_ID, cursor_x + label_width + PAIR_GAP, baseline_y, 0)
-        blf.draw(FONT_ID, item["value"])
+        draw_text(FONT_ID, item["value"])
 
         cursor_x += pair_width
         if index < len(items) - 1:
