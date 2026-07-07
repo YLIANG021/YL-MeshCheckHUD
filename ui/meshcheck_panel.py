@@ -94,6 +94,12 @@ def _compact_button_scale(column_count):
     return 0.68
 
 
+def _advanced_settings_column_count():
+    region = getattr(bpy.context, "region", None)
+    region_width = getattr(region, "width", 0)
+    return 1 if 0 < region_width < 360 else 2
+
+
 def _icon_prop(cell, data, prop_name, enabled, check_id):
     icon_value = get_check_icon_value(check_id, enabled)
     if icon_value:
@@ -251,36 +257,50 @@ def _draw_advanced_settings(container, settings):
 
     body.separator()
     body.use_property_split = True
+    setting_props = []
     if (
         getattr(settings, doubles_definition["show_prop"], False)
         and getattr(settings, doubles_definition["display_prop"], False)
     ):
-        body.row().prop(settings, "doubles_distance")
+        setting_props.append("doubles_distance")
 
     if (
         getattr(settings, long_tris_definition["show_prop"], False)
         and getattr(settings, long_tris_definition["display_prop"], False)
     ):
-        body.row().prop(settings, "long_tri_ratio_threshold")
+        setting_props.append("long_tri_ratio_threshold")
 
     if (
         getattr(settings, tiny_faces_definition["show_prop"], False)
         and getattr(settings, tiny_faces_definition["display_prop"], False)
     ):
-        body.row().prop(settings, "tiny_face_area_threshold")
+        setting_props.append("tiny_face_area_threshold")
 
     if (
         getattr(settings, poles_definition["show_prop"], False)
         and getattr(settings, poles_definition["display_prop"], False)
     ):
-        body.row().prop(settings, "pole_threshold")
+        setting_props.append("pole_threshold")
 
-    if (
+    show_missing_sharp_settings = (
         getattr(settings, missing_sharp_definition["show_prop"], False)
         and getattr(settings, missing_sharp_definition["display_prop"], False)
-    ):
-        body.row().prop(settings, "missing_sharp_angle")
-        body.row().prop(settings, "missing_sharp_skip_marked")
+    )
+    if show_missing_sharp_settings:
+        setting_props.append("missing_sharp_angle")
+        setting_props.append("missing_sharp_skip_marked")
+
+    if setting_props:
+        settings_grid = body.grid_flow(
+            row_major=True,
+            columns=_advanced_settings_column_count(),
+            even_columns=True,
+            even_rows=False,
+            align=True,
+        )
+        settings_grid.use_property_split = True
+        for prop_name in setting_props:
+            settings_grid.row().prop(settings, prop_name)
 
 
 def _check_value(item, column_id, enabled=True):
