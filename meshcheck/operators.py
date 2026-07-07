@@ -113,7 +113,7 @@ class YLOMNIHUD_OT_preview_meshcheck(bpy.types.Operator):
     bl_idname = "yl_omnihud.preview_meshcheck"
     bl_label = "Toggle Analysis HUD"
     bl_description = "Enable or disable the current analysis HUD"
-    bl_options = {'REGISTER', 'UNDO'}
+    bl_options = {'UNDO'}
 
     mode_override: bpy.props.StringProperty(default="")
 
