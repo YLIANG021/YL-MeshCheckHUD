@@ -162,16 +162,18 @@ def _build_edit_mode_overlay_payload(context, active_object, visible_ids, bm=Non
     capture_doubles = "DOUBLES" in visible_ids
     capture_long_tris = "LONG_TRIS" in visible_ids
     capture_tiny_faces = "TINY_FACES" in visible_ids
+    capture_tri_faces = "TRI_FACES" in visible_ids
     capture_poles = "POLES" in visible_ids
     capture_isolated = "ISOLATED_VERTS" in visible_ids
     ngon_faces = []
-    if capture_ngons or capture_long_tris or capture_tiny_faces:
+    tri_faces = []
+    if capture_ngons or capture_tri_faces or capture_long_tris or capture_tiny_faces:
         bm.verts.ensure_lookup_table()
         bm.faces.ensure_lookup_table()
         bm.verts.index_update()
         bm.faces.index_update()
 
-    if capture_ngons or capture_long_tris or capture_tiny_faces:
+    if capture_ngons or capture_tri_faces or capture_long_tris or capture_tiny_faces:
         long_tri_threshold = get_long_tri_ratio_threshold(context) if capture_long_tris else None
         tiny_face_threshold = get_tiny_face_area_threshold(context) if capture_tiny_faces else None
         zero_face_epsilon = get_long_tri_degenerate_epsilon() if capture_long_tris else None
@@ -182,6 +184,18 @@ def _build_edit_mode_overlay_payload(context, active_object, visible_ids, bm=Non
             if capture_ngons and face_vert_count > 4 and len(ngon_faces) < MAX_FACE_PRIMITIVES:
                 verts = [tuple(vert.co) for vert in face.verts]
                 ngon_faces.append(
+                    _transform_edit_face_payload_fast(
+                        matrix_world,
+                        normal_matrix,
+                        verts,
+                        tuple(_safe_triangles(verts)),
+                        tuple(face.normal),
+                    )
+                )
+
+            if capture_tri_faces and face_vert_count == 3 and len(tri_faces) < MAX_FACE_PRIMITIVES:
+                verts = [tuple(vert.co) for vert in face.verts]
+                tri_faces.append(
                     _transform_edit_face_payload_fast(
                         matrix_world,
                         normal_matrix,
@@ -229,6 +243,8 @@ def _build_edit_mode_overlay_payload(context, active_object, visible_ids, bm=Non
 
     if capture_ngons:
         payload["ngon_faces"] = ngon_faces
+    if capture_tri_faces:
+        payload["tri_faces"] = tri_faces
 
     if capture_doubles or capture_long_tris or capture_tiny_faces or capture_poles or capture_isolated:
         double_epsilon = max(get_double_epsilon(context), MIN_DOUBLE_EPSILON) if capture_doubles else None

@@ -484,6 +484,7 @@ class YLOMNIHUD_CheckResultItem(bpy.types.PropertyGroup):
     double_vert_count: IntProperty(default=0, min=0)
     long_tri_count: IntProperty(default=0, min=0)
     tiny_face_count: IntProperty(default=0, min=0)
+    tri_face_count: IntProperty(default=0, min=0)
     pole_count: IntProperty(default=0, min=0)
     isolated_vert_count: IntProperty(default=0, min=0)
     non_manifold_count: IntProperty(default=0, min=0)
@@ -531,6 +532,7 @@ class YLOMNIHUD_MeshCheckSettings(bpy.types.PropertyGroup):
     show_isolated_verts: BoolProperty(name="Isolated", default=True, update=_update_check_visibility)
     show_long_tris: BoolProperty(name="Needle Tris", default=True, update=_update_check_visibility)
     show_tiny_faces: BoolProperty(name="Tiny Faces", default=True, update=_update_check_visibility)
+    show_tri_faces: BoolProperty(name="Triangles", default=False, update=_update_check_visibility)
     show_poles: BoolProperty(name="Poles", default=False, update=_update_check_visibility)
     show_non_manifold: BoolProperty(name="Non-manifold", default=False, update=_update_check_visibility)
     show_missing_sharp: BoolProperty(name="Sharp", default=False, update=_update_check_visibility)
@@ -542,6 +544,7 @@ class YLOMNIHUD_MeshCheckSettings(bpy.types.PropertyGroup):
     show_isolated_verts_column: BoolProperty(name="Isolated", default=True, update=_update_check_display_visibility)
     show_long_tris_column: BoolProperty(name="Needle Tris", default=True, update=_update_check_display_visibility)
     show_tiny_faces_column: BoolProperty(name="Tiny Faces", default=True, update=_update_check_display_visibility)
+    show_tri_faces_column: BoolProperty(name="Triangles", default=True, update=_update_check_display_visibility)
     show_poles_column: BoolProperty(name="Poles", default=True, update=_update_check_display_visibility)
     show_non_manifold_column: BoolProperty(name="Non-manifold", default=True, update=_update_check_display_visibility)
     show_missing_sharp_column: BoolProperty(name="Sharp", default=True, update=_update_check_display_visibility)
@@ -616,6 +619,7 @@ class YLOMNIHUD_MeshCheckSettings(bpy.types.PropertyGroup):
             ('ISOLATED_VERTS', "Isolated", "Sort by isolated vertex count"),
             ('LONG_TRIS', "Needle Tris", "Sort by needle triangle count"),
             ('TINY_FACES', "Tiny Faces", "Sort by tiny face count"),
+            ('TRI_FACES', "Triangles", "Sort by triangle face count"),
             ('POLES', "Poles", "Sort by pole count"),
             ('NON_MANIFOLD', "Non-manifold", "Sort by non-manifold edge count"),
             ('MISSING_SHARP', "Sharp", "Sort by sharp edge count"),

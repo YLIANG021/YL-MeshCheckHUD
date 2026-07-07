@@ -201,6 +201,7 @@ class CheckGeometryMemo:
     tris: int = 0
     non_manifold_segments: list = field(default_factory=list)
     ngon_faces: list = field(default_factory=list)
+    tri_faces: list = field(default_factory=list)
     double_points: list = field(default_factory=list)
     long_tri_segments: list = field(default_factory=list)
     tiny_face_points: list = field(default_factory=list)
@@ -209,6 +210,7 @@ class CheckGeometryMemo:
     missing_sharp_segments: list = field(default_factory=list)
     non_manifold_count: int = 0
     ngon_count: int = 0
+    tri_face_count: int = 0
     double_vert_count: int = 0
     long_tri_count: int = 0
     tiny_face_count: int = 0
@@ -240,6 +242,7 @@ class CheckGeometryMemo:
 
         self.non_manifold_segments.clear()
         self.ngon_faces.clear()
+        self.tri_faces.clear()
         self.double_points.clear()
         self.long_tri_segments.clear()
         self.tiny_face_points.clear()
@@ -288,15 +291,18 @@ class CheckGeometryMemo:
     def _capture_faces(self, bm):
         self.ngon_count = 0
         self.ngon_faces = []
+        self.tri_face_count = 0
+        self.tri_faces = []
         self.long_tri_count = 0
         self.long_tri_segments = []
         self.tiny_face_count = 0
         self.tiny_face_points = []
 
         capture_ngons = "NGONS" in self.enabled_ids
+        capture_tri_faces = "TRI_FACES" in self.enabled_ids
         capture_long_tris = "LONG_TRIS" in self.enabled_ids
         capture_tiny_faces = "TINY_FACES" in self.enabled_ids
-        if not (capture_ngons or capture_long_tris or capture_tiny_faces):
+        if not (capture_ngons or capture_tri_faces or capture_long_tris or capture_tiny_faces):
             return
 
         long_tri_threshold = get_long_tri_ratio_threshold(bpy.context) if capture_long_tris else None
@@ -316,6 +322,18 @@ class CheckGeometryMemo:
                 if self.detailed and len(self.ngon_faces) < MAX_FACE_PRIMITIVES:
                     verts = [tuple(vert.co) for vert in face.verts]
                     self.ngon_faces.append(
+                        {
+                            "verts": verts,
+                            "indices": _safe_triangles(verts),
+                            "normal": tuple(face.normal),
+                        }
+                    )
+
+            if capture_tri_faces and len(face.verts) == 3:
+                self.tri_face_count += 1
+                if self.detailed and len(self.tri_faces) < MAX_FACE_PRIMITIVES:
+                    verts = [tuple(vert.co) for vert in face.verts]
+                    self.tri_faces.append(
                         {
                             "verts": verts,
                             "indices": _safe_triangles(verts),
@@ -457,6 +475,7 @@ class CheckGeometryMemo:
                 self.double_vert_count,
                 self.long_tri_count,
                 self.tiny_face_count,
+                self.tri_face_count,
                 self.pole_count,
                 self.isolated_vert_count,
                 self.non_manifold_count,
@@ -472,6 +491,7 @@ class CheckGeometryMemo:
             "double_vert_count": self.double_vert_count,
             "long_tri_count": self.long_tri_count,
             "tiny_face_count": self.tiny_face_count,
+            "tri_face_count": self.tri_face_count,
             "pole_count": self.pole_count,
             "isolated_vert_count": self.isolated_vert_count,
             "non_manifold_count": self.non_manifold_count,
@@ -510,6 +530,7 @@ class CheckGeometryMemo:
 
         return {
             "ngon_faces": transform_faces(self.ngon_faces) if "NGONS" in visible_ids else [],
+            "tri_faces": transform_faces(self.tri_faces) if "TRI_FACES" in visible_ids else [],
             "double_points": transform_points(self.double_points) if "DOUBLES" in visible_ids else [],
             "long_tri_segments": [
                 {

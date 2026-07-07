@@ -204,6 +204,7 @@ def _check_result(context, obj, depsgraph, detailed=False):
             "double_vert_count": 0,
             "long_tri_count": 0,
             "tiny_face_count": 0,
+            "tri_face_count": 0,
             "pole_count": 0,
             "isolated_vert_count": 0,
             "non_manifold_count": 0,
@@ -243,6 +244,7 @@ def _sync_results_to_settings(context, results, mode="preview", active_index_ove
                 entry.double_vert_count = item.get("double_vert_count", 0)
                 entry.long_tri_count = item.get("long_tri_count", 0)
                 entry.tiny_face_count = item.get("tiny_face_count", 0)
+                entry.tri_face_count = item.get("tri_face_count", 0)
                 entry.pole_count = item.get("pole_count", 0)
                 entry.isolated_vert_count = item.get("isolated_vert_count", 0)
                 entry.non_manifold_count = item.get("non_manifold_count", 0)
@@ -283,6 +285,7 @@ def _check_item_to_dict(item):
         "double_vert_count": item.double_vert_count,
         "long_tri_count": item.long_tri_count,
         "tiny_face_count": item.tiny_face_count,
+        "tri_face_count": item.tri_face_count,
         "pole_count": item.pole_count,
         "isolated_vert_count": item.isolated_vert_count,
         "non_manifold_count": item.non_manifold_count,
@@ -308,6 +311,7 @@ def _assign_check_result_item(entry, item):
     entry.double_vert_count = item.get("double_vert_count", 0)
     entry.long_tri_count = item.get("long_tri_count", 0)
     entry.tiny_face_count = item.get("tiny_face_count", 0)
+    entry.tri_face_count = item.get("tri_face_count", 0)
     entry.pole_count = item.get("pole_count", 0)
     entry.isolated_vert_count = item.get("isolated_vert_count", 0)
     entry.non_manifold_count = item.get("non_manifold_count", 0)
@@ -336,6 +340,8 @@ def _get_check_sort_value(item, sort_by):
         return item["long_tri_count"]
     if sort_by == 'TINY_FACES':
         return item["tiny_face_count"]
+    if sort_by == 'TRI_FACES':
+        return item["tri_face_count"]
     if sort_by == 'POLES':
         return item["pole_count"]
     if sort_by == 'ISOLATED_VERTS':

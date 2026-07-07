@@ -296,6 +296,8 @@ def _check_value(item, column_id, enabled=True):
         return str(item.long_tri_count)
     if column_id == "TINY_FACES":
         return str(item.tiny_face_count)
+    if column_id == "TRI_FACES":
+        return str(item.tri_face_count)
     if column_id == "POLES":
         return str(item.pole_count)
     if column_id == "NON_MANIFOLD":

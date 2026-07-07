@@ -60,6 +60,18 @@ CHECK_DEFINITIONS = (
         "pref_offset_prop": "meshcheck_tiny_faces_offset",
     },
     {
+        "id": "TRI_FACES",
+        "label": "Triangles",
+        "name": "Triangles",
+        "show_prop": "show_tri_faces",
+        "display_prop": "show_tri_faces_column",
+        "count_attr": "tri_face_count",
+        "draw_kind": "faces",
+        "payload_key": "tri_faces",
+        "pref_color_prop": "meshcheck_tri_faces_color",
+        "pref_offset_prop": "meshcheck_tri_faces_offset",
+    },
+    {
         "id": "POLES",
         "label": "Poles",
         "name": "Poles",

@@ -50,7 +50,7 @@ DEPSGRAPH_SCAN_INTERVAL = 0.03
 EDIT_SHAPE_SIGNATURE_MAX_SCAN = 4096
 EDIT_SHAPE_SIGNATURE_DIGITS = 5
 EDIT_SHAPE_SIGNATURE_SCALE = 10 ** EDIT_SHAPE_SIGNATURE_DIGITS
-EDIT_PROBLEM_SIGNATURE_CHECK_IDS = frozenset(("DOUBLES", "LONG_TRIS", "TINY_FACES"))
+EDIT_PROBLEM_SIGNATURE_CHECK_IDS = frozenset(("DOUBLES", "LONG_TRIS", "TINY_FACES", "TRI_FACES"))
 EDIT_TOPOLOGY_SIGNATURE_CACHE = {}
 EDIT_SHAPE_SIGNATURE_CACHE = {}
 DEPSGRAPH_SCAN_STATE = {
@@ -310,16 +310,19 @@ def _get_active_edit_problem_geometry_signature(bm, visible_ids):
 
     capture_long_tris = "LONG_TRIS" in visible_ids
     capture_tiny_faces = "TINY_FACES" in visible_ids
+    capture_tri_faces = "TRI_FACES" in visible_ids
     capture_doubles = "DOUBLES" in visible_ids
 
     long_tri_count = 0
     long_tri_hash = 1469598103934665603
     tiny_face_count = 0
     tiny_face_hash = 1469598103934665603
+    tri_face_count = 0
+    tri_face_hash = 1469598103934665603
     double_vert_count = 0
     double_hash = 1469598103934665603
 
-    if capture_long_tris or capture_tiny_faces:
+    if capture_long_tris or capture_tiny_faces or capture_tri_faces:
         long_tri_threshold = get_long_tri_ratio_threshold(bpy.context) if capture_long_tris else None
         tiny_face_threshold = get_tiny_face_area_threshold(bpy.context) if capture_tiny_faces else None
         zero_face_epsilon = get_long_tri_degenerate_epsilon() if capture_long_tris else None
@@ -331,6 +334,7 @@ def _get_active_edit_problem_geometry_signature(bm, visible_ids):
 
         for face in bm.faces:
             face_index = getattr(face, "index", 0)
+            face_vert_count = len(face.verts)
             if capture_tiny_faces:
                 area = face.calc_area()
                 area_signature = int(round(area * EDIT_SHAPE_SIGNATURE_SCALE * 1000))
@@ -339,7 +343,11 @@ def _get_active_edit_problem_geometry_signature(bm, visible_ids):
                     tiny_face_hash = _mix_edit_int_hash(tiny_face_hash, face_index)
                     tiny_face_hash = _mix_edit_int_hash(tiny_face_hash, area_signature)
 
-            if capture_long_tris and len(face.verts) == 3:
+            if capture_tri_faces and face_vert_count == 3:
+                tri_face_count += 1
+                tri_face_hash = _mix_edit_int_hash(tri_face_hash, face_index)
+
+            if capture_long_tris and face_vert_count == 3:
                 a = face.verts[0].co
                 b = face.verts[1].co
                 c = face.verts[2].co
@@ -381,6 +389,7 @@ def _get_active_edit_problem_geometry_signature(bm, visible_ids):
     return (
         ("long_tris", long_tri_count, long_tri_hash),
         ("tiny_faces", tiny_face_count, tiny_face_hash),
+        ("tri_faces", tri_face_count, tri_face_hash),
         ("doubles", double_vert_count, double_hash),
     )
 

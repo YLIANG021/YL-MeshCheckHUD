@@ -190,6 +190,25 @@ class RTD_Preferences(bpy.types.AddonPreferences):
         update=lambda self, context: tag_update_dirty(),
     )
 
+    meshcheck_tri_faces_color: FloatVectorProperty(
+        name="Triangles Color",
+        subtype="COLOR",
+        size=4,
+        min=0.0,
+        max=1.0,
+        default=(0.086274509804, 0.647058823529, 1.0, 0.8),
+        update=lambda self, context: tag_update_dirty(),
+    )
+
+    meshcheck_tri_faces_offset: FloatProperty(
+        name="Triangles Offset",
+        default=0.00020,
+        min=0.0,
+        max=10.0,
+        precision=5,
+        update=lambda self, context: tag_update_dirty(),
+    )
+
     meshcheck_non_manifold_color: FloatVectorProperty(
         name="Non-manifold Color",
         subtype="COLOR",

@@ -112,6 +112,7 @@ def invalidate_check_cache(context=None, *, object_cache=True, edit_cache=True):
 def _empty_overlay_payload():
     return {
         "ngon_faces": [],
+        "tri_faces": [],
         "double_points": [],
         "long_tri_segments": [],
         "tiny_face_points": [],
