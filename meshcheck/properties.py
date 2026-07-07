@@ -7,6 +7,7 @@ from .core.results import (
     can_reuse_check_results,
     clear_check_results,
     clear_preview_results,
+    get_preview_tris_values,
     refresh_edit_mode_active_check_overlay,
     refresh_edit_mode_active_check_result,
     run_check,
@@ -200,7 +201,7 @@ def _update_scope(self, context):
                 if heatmap_settings is not None:
                     heatmap_settings.scope = self.scope
                 if checked_count > 0:
-                    apply_heatmap(context, scope=self.scope)
+                    apply_heatmap(context, scope=self.scope, precomputed_values=get_preview_tris_values(context))
                     sync_preview_focus(context)
                 else:
                     clear_heatmap(context)
@@ -263,12 +264,22 @@ def _update_mode(self, context):
                     heatmap_settings.scope = self.scope
                 set_preview_owner(context)
 
-                if self.preview_results and apply_heatmap(context, scope=self.scope) > 0:
+                if (
+                    self.preview_results
+                    and apply_heatmap(context, scope=self.scope) > 0
+                ):
                     sync_preview_focus(context)
                     invalidate_preview_cache(context)
                 else:
                     checked_count, _ranked_count = run_preview(context)
-                    if checked_count > 0 and apply_heatmap(context, scope=self.scope) > 0:
+                    if (
+                        checked_count > 0
+                        and apply_heatmap(
+                            context,
+                            scope=self.scope,
+                            precomputed_values=get_preview_tris_values(context),
+                        ) > 0
+                    ):
                         sync_preview_focus(context)
                         invalidate_preview_cache(context)
                     else:

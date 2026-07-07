@@ -18,6 +18,7 @@ from .results import (
     get_active_check_overlay_data,
     get_active_preview_object_name,
     get_edit_mode_active_check_overlay_data,
+    get_preview_tris_values,
     get_stored_refresh_signature,
     has_refresh_signature_changed,
     refresh_active_check_result,

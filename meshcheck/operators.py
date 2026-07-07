@@ -12,6 +12,7 @@ from .core.results import (
     can_reuse_check_results,
     clear_check_results,
     clear_preview_results,
+    get_preview_tris_values,
     refresh_edit_mode_active_check_result,
     sync_active_check_selection,
     sync_active_preview_selection,
@@ -72,7 +73,7 @@ def refresh_meshcheck_results(context):
                 heatmap_settings.scope = scope
             if getattr(getattr(context, "area", None), "type", None) == 'VIEW_3D':
                 set_preview_owner(context)
-            apply_heatmap(context, scope=scope)
+            apply_heatmap(context, scope=scope, precomputed_values=get_preview_tris_values(context))
             sync_preview_focus(context)
         return checked_count, ranked_count
 
@@ -147,7 +148,7 @@ class YLOMNIHUD_OT_preview_meshcheck(bpy.types.Operator):
                 heatmap_settings.scope = scope
             checked_count, ranked_count = run_preview(context)
             set_preview_owner(context)
-            count = apply_heatmap(context, scope=scope)
+            count = apply_heatmap(context, scope=scope, precomputed_values=get_preview_tris_values(context))
             if count == 0:
                 clear_preview_results(context)
                 self.report({'WARNING'}, translate("No mesh objects found in the current scope"))

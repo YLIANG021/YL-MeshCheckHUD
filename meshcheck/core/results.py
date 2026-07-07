@@ -277,6 +277,18 @@ def _preview_item_to_dict(item):
     }
 
 
+def get_preview_tris_values(context):
+    scene = getattr(context, "scene", None) if context is not None else None
+    settings = getattr(scene, "yl_omnihud_meshcheck", None) if scene is not None else None
+    if settings is None:
+        return {}
+    return {
+        item.object_name: int(item.tris)
+        for item in getattr(settings, "preview_results", ())
+        if getattr(item, "object_name", "")
+    }
+
+
 def _check_item_to_dict(item):
     return {
         "object_name": item.object_name,

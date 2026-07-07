@@ -744,13 +744,18 @@ def refresh_heatmap(context):
     if settings is None or not is_heatmap_active(context):
         return
 
-    from ..meshcheck.core import run_preview
+    from ..meshcheck.core import get_preview_tris_values, run_preview
 
     meshcheck_settings = getattr(context.scene, "yl_omnihud_meshcheck", None)
     active_preview_index = getattr(meshcheck_settings, "active_preview_index", None)
     run_preview(context, active_index_override=active_preview_index)
     scope = settings.scope
-    apply_heatmap(context, scope=scope, preserve_focus=True)
+    apply_heatmap(
+        context,
+        scope=scope,
+        precomputed_values=get_preview_tris_values(context),
+        preserve_focus=True,
+    )
 
 
 def sync_heatmap_display_for_mode(context):
