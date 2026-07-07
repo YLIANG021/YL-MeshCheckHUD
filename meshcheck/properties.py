@@ -1,6 +1,7 @@
 import bpy
 from bpy.props import BoolProperty, CollectionProperty, EnumProperty, FloatProperty, IntProperty, StringProperty
 
+from ..feature_flags import get_effective_analysis_mode, is_heatmap_enabled, is_meshcheck_enabled
 from .definitions import CHECK_DEFINITIONS
 from .core.results import (
     can_reuse_check_results,
@@ -183,8 +184,16 @@ def unregister_deferred_check_threshold_update():
 def _update_scope(self, context):
     if _is_syncing(context):
         return
+    mode = get_effective_analysis_mode(self)
+    if mode is None:
+        if context is not None:
+            clear_heatmap(context)
+        return
+    if self.mode != mode:
+        self.mode = mode
+        return
     try:
-        if self.mode == 'PREVIEW':
+        if mode == 'PREVIEW':
             checked_count, _ranked_count = run_preview(context)
             if is_heatmap_active(context):
                 heatmap_settings = getattr(context.scene, "yl_omnihud_heatmap", None)
@@ -215,6 +224,19 @@ def _update_overlay_visibility(self, context):
 
 def _update_mode(self, context):
     if _is_syncing(context):
+        return
+    mode = get_effective_analysis_mode(self)
+    if mode is None:
+        if context is not None:
+            clear_heatmap(context)
+        if self.show_overlay:
+            self.show_overlay = False
+        invalidate_preview_cache(context)
+        tag_check_redraw(context)
+        _sync_meshcheck_depsgraph_handler(context)
+        return
+    if self.mode != mode:
+        self.mode = mode
         return
     if context is None:
         invalidate_preview_cache(context)
@@ -310,6 +332,8 @@ def _update_active_check(self, context):
 
 
 def _refresh_check_results_if_needed(settings, context):
+    if not is_meshcheck_enabled():
+        return
     if context is None or getattr(context, "mode", "") == 'EDIT_MESH':
         return
     if settings.mode != 'CHECK':
@@ -321,6 +345,8 @@ def _refresh_check_results_if_needed(settings, context):
 
 
 def _refresh_edit_check_results_if_needed(settings, context):
+    if not is_meshcheck_enabled():
+        return False
     if context is None or getattr(context, "mode", "") != 'EDIT_MESH':
         return False
     if settings.mode != 'CHECK' or not settings.show_overlay:
@@ -330,6 +356,9 @@ def _refresh_edit_check_results_if_needed(settings, context):
 
 def _update_check_visibility(self, context):
     if _is_syncing(context):
+        return
+    if not is_meshcheck_enabled():
+        invalidate_check_cache(context)
         return
     if "_enabled_check_ids_snapshot" not in self:
         self["_enabled_check_ids_snapshot"] = ",".join(
@@ -363,6 +392,9 @@ def _update_check_visibility(self, context):
 def _update_check_display_visibility(self, context):
     if _is_syncing(context):
         return
+    if not is_meshcheck_enabled():
+        invalidate_check_cache(context)
+        return
 
     refreshed_edit_cache = False
     if context is not None and getattr(context, "mode", "") == 'EDIT_MESH':
@@ -374,6 +406,8 @@ def _update_check_display_visibility(self, context):
 def _update_check_thresholds(self, context):
     del self
     if _is_syncing(context):
+        return
+    if not is_meshcheck_enabled():
         return
     _queue_deferred_check_threshold_update()
 
@@ -417,6 +451,8 @@ def _set_show_all_checks(self, value):
 def _update_active_preview_index(self, context):
     if _is_syncing(context):
         return
+    if not is_heatmap_enabled():
+        return
     if context is not None and is_heatmap_active(context):
         if 0 <= self.active_preview_index < len(self.preview_results):
             set_focus_object_name(context, self.preview_results[self.active_preview_index].object_name)
@@ -426,6 +462,8 @@ def _update_active_preview_index(self, context):
 def _update_active_check_index(self, context):
     del self
     if _is_syncing(context):
+        return
+    if not is_meshcheck_enabled():
         return
     sync_active_check_selection(context)
 

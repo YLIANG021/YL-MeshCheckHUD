@@ -1,5 +1,6 @@
 import bpy
 
+from ..feature_flags import get_effective_analysis_mode, is_text_hud_enabled
 from ..heatmap.logic import (
     get_focused_object,
     get_focused_object_ratio,
@@ -120,17 +121,21 @@ def get_analysis_hud_payload(context):
         return None
 
     prefs = get_prefs()
-    if prefs is None or not getattr(prefs, "enable_display", False):
+    if prefs is None or not is_text_hud_enabled(prefs):
         return None
 
     settings = _get_meshcheck_settings(context)
     if settings is None:
         return None
 
+    mode = get_effective_analysis_mode(settings, prefs)
+    if mode is None:
+        return None
+
     if not is_heatmap_active(context) and not getattr(settings, "show_overlay", False):
         return None
 
-    if settings.mode == "PREVIEW":
+    if mode == "PREVIEW":
         return _preview_payload(context, settings)
     return _check_payload(context, settings)
 

@@ -6,6 +6,28 @@ from ..i18n import pgettext
 from ..meshcheck.definitions import CHECK_DEFINITIONS
 
 
+def _for_each_scene_context(context, callback):
+    if context is None:
+        context = bpy.context
+    if context is None:
+        return
+
+    current_scene = getattr(context, "scene", None)
+    scenes = tuple(getattr(bpy.data, "scenes", ())) or ((current_scene,) if current_scene is not None else ())
+    for scene in scenes:
+        if scene is None:
+            continue
+        if scene == current_scene:
+            callback(context)
+            continue
+
+        try:
+            with context.temp_override(scene=scene):
+                callback(bpy.context)
+        except (AttributeError, TypeError, RuntimeError):
+            continue
+
+
 class RTD_Preferences(bpy.types.AddonPreferences):
     """Add-on preferences."""
 
@@ -15,6 +37,44 @@ class RTD_Preferences(bpy.types.AddonPreferences):
         tag_update_dirty()
         if self.enable_display:
             ensure_update_timer(context)
+
+    def _update_enable_heatmap(self, context):
+        if self.enable_heatmap:
+            return
+
+        from ..heatmap.logic import clear_heatmap
+        from ..meshcheck.core.results import clear_preview_results
+        from ..meshcheck.handlers import sync_depsgraph_handler_state
+
+        def cleanup_scene(scene_context):
+            clear_heatmap(scene_context)
+            clear_preview_results(scene_context)
+
+        _for_each_scene_context(context, cleanup_scene)
+        if context is None:
+            context = bpy.context
+        sync_depsgraph_handler_state(context)
+
+    def _update_enable_meshcheck(self, context):
+        if self.enable_meshcheck:
+            return
+
+        from ..meshcheck.core.results import clear_check_results
+        from ..meshcheck.core.runtime import tag_check_redraw
+        from ..meshcheck.handlers import sync_depsgraph_handler_state
+
+        def cleanup_scene(scene_context):
+            settings = getattr(getattr(scene_context, "scene", None), "yl_omnihud_meshcheck", None)
+            if settings is not None:
+                settings.show_overlay = False
+                settings.check_use_xray = False
+            clear_check_results(scene_context)
+            tag_check_redraw(scene_context)
+
+        _for_each_scene_context(context, cleanup_scene)
+        if context is None:
+            context = bpy.context
+        sync_depsgraph_handler_state(context)
 
     meshcheck_ngons_color: FloatVectorProperty(
         name="Ngons Color",
@@ -175,6 +235,20 @@ class RTD_Preferences(bpy.types.AddonPreferences):
         update=_update_enable_display,
     )
 
+    enable_heatmap: BoolProperty(
+        name="Enable Heatmap Mode",
+        description="Enable the heatmap preview mode",
+        default=True,
+        update=_update_enable_heatmap,
+    )
+
+    enable_meshcheck: BoolProperty(
+        name="Enable Check Mode",
+        description="Enable the mesh check mode",
+        default=True,
+        update=_update_enable_meshcheck,
+    )
+
     use_axis_colors: BoolProperty(
         name="Use Axis Colors",
         description="Display each dimension using its axis color",
@@ -307,8 +381,15 @@ class RTD_Preferences(bpy.types.AddonPreferences):
 
     def _draw_display_box(self, layout):
         t = pgettext
+        feature_box = layout.column(align=True)
+        feature_box.label(text=t("Features"))
+        feature_row = feature_box.row(align=True)
+        feature_row.prop(self, "enable_display", text=t("Text HUD"))
+        feature_row.prop(self, "enable_heatmap", text=t("Heatmap"))
+        feature_row.prop(self, "enable_meshcheck", text=t("Check"))
+
+        layout.separator()
         header_row = layout.row(align=True)
-        header_row.prop(self, "enable_display", text=t("Enable Text HUD"))
         header_row.prop(self, "font_size", text=t("Font Size"))
 
         content = layout.column(align=True)

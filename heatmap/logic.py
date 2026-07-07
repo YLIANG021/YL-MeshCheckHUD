@@ -4,6 +4,7 @@ from math import log1p
 import bpy
 from mathutils import Color
 
+from ..feature_flags import is_heatmap_enabled
 from ..mesh_metrics import get_evaluated_object_triangle_count
 
 
@@ -613,6 +614,8 @@ def sync_focused_object_selection(context):
 
 
 def is_heatmap_active(context, scope=None):
+    if not is_heatmap_enabled():
+        return False
     scene = getattr(context, "scene", None)
     if scene is None:
         return False
@@ -633,6 +636,10 @@ def _restore_removed_targets(context, current_names):
 
 
 def apply_heatmap(context, scope='ALL', precomputed_values=None, preserve_focus=False, force_rebuild=False):
+    if not is_heatmap_enabled():
+        clear_heatmap(context)
+        return 0
+
     objects, current_states = _build_scope_snapshot(context, scope)
     if not objects:
         clear_heatmap(context)
@@ -729,6 +736,10 @@ def clear_heatmap(context, scope=None):
 
 
 def refresh_heatmap(context):
+    if not is_heatmap_enabled():
+        clear_heatmap(context)
+        return
+
     settings = getattr(context.scene, "yl_omnihud_heatmap", None)
     if settings is None or not is_heatmap_active(context):
         return
@@ -743,6 +754,10 @@ def refresh_heatmap(context):
 
 
 def sync_heatmap_display_for_mode(context):
+    if context is not None and not is_heatmap_enabled():
+        clear_heatmap(context)
+        return True
+
     if context is None or not is_heatmap_active(context):
         return False
 

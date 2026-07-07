@@ -1,5 +1,11 @@
 import bpy
 
+from ..feature_flags import (
+    PREVIEW_MODE,
+    get_effective_analysis_mode,
+    get_enabled_analysis_modes,
+    is_meshcheck_enabled,
+)
 from ..heatmap.logic import apply_heatmap, clear_heatmap, is_heatmap_active, set_preview_owner
 from .definitions import CHECK_DEFINITIONS, get_check_definition
 from .core.results import (
@@ -45,8 +51,14 @@ def refresh_meshcheck_results(context):
     if settings is None:
         return 0, 0
 
+    mode = get_effective_analysis_mode(settings)
+    if mode is None:
+        return 0, 0
+    if settings.mode != mode:
+        settings.mode = mode
+
     scope = settings.scope
-    if settings.mode == 'PREVIEW':
+    if mode == PREVIEW_MODE:
         checked_count, ranked_count = run_preview(context)
         if checked_count <= 0:
             clear_preview_results(context)
@@ -102,11 +114,21 @@ class YLOMNIHUD_OT_preview_meshcheck(bpy.types.Operator):
     bl_description = "Enable or disable the current analysis HUD"
     bl_options = {'REGISTER', 'UNDO'}
 
+    mode_override: bpy.props.StringProperty(default="")
+
     def execute(self, context):
         settings = context.scene.yl_omnihud_meshcheck
+        enabled_modes = get_enabled_analysis_modes()
+        mode = self.mode_override if self.mode_override in enabled_modes else get_effective_analysis_mode(settings)
+        if mode is None:
+            self.report({'WARNING'}, translate("Heatmap and Check modes are disabled in Preferences"))
+            return {'CANCELLED'}
+        if settings.mode != mode:
+            settings.mode = mode
+
         scope = settings.scope
 
-        if settings.mode == 'PREVIEW':
+        if mode == PREVIEW_MODE:
             if getattr(context, "mode", "") != 'OBJECT':
                 try:
                     bpy.ops.object.mode_set(mode='OBJECT')
@@ -134,6 +156,10 @@ class YLOMNIHUD_OT_preview_meshcheck(bpy.types.Operator):
             sync_preview_focus(context)
             _sync_meshcheck_depsgraph_handler(context)
             return {'FINISHED'}
+
+        if not is_meshcheck_enabled():
+            self.report({'WARNING'}, translate("Check mode is disabled in Preferences"))
+            return {'CANCELLED'}
 
         if settings.show_overlay and is_heatmap_active(context):
             settings.show_overlay = False
@@ -191,7 +217,10 @@ class YLOMNIHUD_OT_sort_meshcheck_results(bpy.types.Operator):
 
     def execute(self, context):
         settings = context.scene.yl_omnihud_meshcheck
-        if settings.mode == 'PREVIEW':
+        mode = get_effective_analysis_mode(settings)
+        if mode is None:
+            return {'CANCELLED'}
+        if mode == PREVIEW_MODE:
             if settings.preview_sort_by == self.sort_by:
                 settings.preview_sort_descending = not settings.preview_sort_descending
             else:
@@ -234,6 +263,9 @@ class YLOMNIHUD_OT_refresh_meshcheck_results(bpy.types.Operator):
         settings = getattr(getattr(context, "scene", None), "yl_omnihud_meshcheck", None)
         if settings is None:
             return {'CANCELLED'}
+        if get_effective_analysis_mode(settings) is None:
+            self.report({'WARNING'}, translate("Heatmap and Check modes are disabled in Preferences"))
+            return {'CANCELLED'}
 
         checked_count, result_count = refresh_meshcheck_results(context)
         if checked_count <= 0:
@@ -251,6 +283,8 @@ class YLOMNIHUD_OT_toggle_all_check_visibility(bpy.types.Operator):
     def execute(self, context):
         settings = getattr(context.scene, "yl_omnihud_meshcheck", None)
         if settings is None:
+            return {'CANCELLED'}
+        if not is_meshcheck_enabled():
             return {'CANCELLED'}
 
         settings.show_all_checks = not _all_check_visibility_enabled(settings)

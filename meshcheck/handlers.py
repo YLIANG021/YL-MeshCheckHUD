@@ -36,6 +36,7 @@ from .core.config import (
     get_visible_check_ids,
 )
 from .core.geometry import MIN_DOUBLE_EPSILON, _triangle_long_ratio
+from ..feature_flags import is_heatmap_enabled, is_meshcheck_enabled
 from ..overlay.core import get_prefs
 
 
@@ -474,6 +475,8 @@ def _prime_active_edit_mesh_check_signature(active_object):
 
 
 def _should_check_edit_geometry_signature(context):
+    if not is_meshcheck_enabled():
+        return False
     scene = getattr(context, "scene", None)
     settings = getattr(scene, "yl_omnihud_meshcheck", None) if scene is not None else None
     return (
@@ -583,6 +586,8 @@ def _has_visible_edit_refresh_sensitive_checks(context):
 
 
 def _is_active_edit_check_object_changed(context, changed_object_names):
+    if not is_meshcheck_enabled():
+        return False
     if not changed_object_names or getattr(context, "mode", "") != 'EDIT_MESH':
         return False
 
@@ -636,15 +641,24 @@ def _process_object_mode_depsgraph_update(
 
 
 def _meshcheck_needs_depsgraph_handler(context):
+    heatmap_enabled = is_heatmap_enabled()
+    meshcheck_enabled = is_meshcheck_enabled()
+    if not heatmap_enabled and not meshcheck_enabled:
+        return False
+
     scene = getattr(context, "scene", None) if context is not None else None
     settings = getattr(scene, "yl_omnihud_meshcheck", None) if scene is not None else None
     if settings is None:
         return False
 
-    if settings.mode == 'CHECK' and settings.show_overlay:
+    if meshcheck_enabled and settings.mode == 'CHECK' and settings.show_overlay:
         return True
 
-    return bool(settings.preview_results or settings.check_results)
+    if heatmap_enabled and settings.preview_results:
+        return True
+    if meshcheck_enabled and settings.check_results:
+        return True
+    return False
 
 
 def register_depsgraph_handler():
@@ -743,6 +757,10 @@ def on_save_post(dummy=None):
 def on_depsgraph_update(scene=None, depsgraph=None):
     context = bpy.context
     if context is None:
+        return
+
+    if not is_heatmap_enabled() and not is_meshcheck_enabled():
+        sync_depsgraph_handler_state(context)
         return
 
     scene = getattr(context, "scene", None)

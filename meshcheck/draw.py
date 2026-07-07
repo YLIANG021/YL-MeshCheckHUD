@@ -4,6 +4,7 @@ from bpy_extras.view3d_utils import location_3d_to_region_2d
 from gpu_extras.batch import batch_for_shader
 from mathutils import Vector
 
+from ..feature_flags import is_meshcheck_enabled
 from ..overlay.core import get_prefs
 from .core.config import get_visible_check_definitions
 from .core.limits import (
@@ -315,6 +316,9 @@ def _draw_overlay_for_settings(context, data):
 def draw_callback_view():
     context = bpy.context
     if context is None:
+        return
+
+    if not is_meshcheck_enabled():
         return
 
     scene = getattr(context, "scene", None)

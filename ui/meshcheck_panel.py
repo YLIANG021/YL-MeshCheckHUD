@@ -1,5 +1,10 @@
 import bpy
 
+from ..feature_flags import (
+    get_effective_analysis_mode,
+    get_enabled_analysis_modes,
+    get_prefs,
+)
 from ..heatmap.logic import is_heatmap_active
 from ..i18n import pgettext
 from ..meshcheck.core import format_material_slot_value
@@ -355,11 +360,22 @@ class YLOMNIHUD_PT_meshcheck(bpy.types.Panel):
     bl_parent_id = "YLOMNIHUD_PT_main"
     bl_options = {'HIDE_HEADER'}
 
+    @classmethod
+    def poll(cls, context):
+        del context
+        return bool(get_enabled_analysis_modes(get_prefs()))
+
     def draw(self, context):
         layout = self.layout
         check_settings = context.scene.yl_omnihud_meshcheck
-        hud_active = is_heatmap_active(context) or check_settings.show_overlay
-        is_object_mode = getattr(context, "mode", "") == 'OBJECT'
+        prefs = get_prefs()
+        enabled_modes = get_enabled_analysis_modes(prefs)
+        effective_mode = get_effective_analysis_mode(check_settings, prefs)
+        heatmap_enabled = 'PREVIEW' in enabled_modes
+        meshcheck_enabled = 'CHECK' in enabled_modes
+        hud_active = (heatmap_enabled and is_heatmap_active(context)) or (
+            meshcheck_enabled and check_settings.show_overlay
+        )
 
         layout.use_property_split = False
         layout.use_property_decorate = False
@@ -369,47 +385,55 @@ class YLOMNIHUD_PT_meshcheck(bpy.types.Panel):
         action_row = layout.row(align=True)
         action_row.scale_y = 1.6
         preview_button = action_row.row(align=True)
-        preview_button.operator(
+        preview_text = translate("Preview")
+        if len(enabled_modes) == 1 and effective_mode == 'CHECK':
+            preview_text = translate("Check")
+        preview_op = preview_button.operator(
             "yl_omnihud.preview_meshcheck",
-            text=translate("Preview"),
+            text=preview_text,
             icon='HIDE_OFF' if hud_active else 'HIDE_ON',
             depress=hud_active,
         )
-        xray_button = action_row.row(align=True)
-        xray_button.enabled = check_settings.mode == 'CHECK' and check_settings.show_overlay
-        xray_button.prop(
-            check_settings,
-            "check_use_xray",
-            text="",
-            icon='XRAY',
-            toggle=True,
-        )
+        if len(enabled_modes) == 1 and effective_mode is not None:
+            preview_op.mode_override = effective_mode
 
-        mode_row = layout.row(align=True)
-        preview_mode_button = mode_row.row(align=True)
-        preview_mode_button.enabled = hud_active
-        preview_mode_button.prop_enum(
-            check_settings,
-            "mode",
-            'PREVIEW',
-            text=translate("Heatmap"),
-        )
+        if meshcheck_enabled:
+            xray_button = action_row.row(align=True)
+            xray_button.enabled = effective_mode == 'CHECK' and check_settings.show_overlay
+            xray_button.prop(
+                check_settings,
+                "check_use_xray",
+                text="",
+                icon='XRAY',
+                toggle=True,
+            )
 
-        check_mode_button = mode_row.row(align=True)
-        check_mode_button.enabled = hud_active or (
-            getattr(context, "mode", "") == 'EDIT_MESH' and check_settings.mode == 'PREVIEW'
-        )
-        check_mode_button.prop_enum(
-            check_settings,
-            "mode",
-            'CHECK',
-            text=translate("Check"),
-        )
+        if len(enabled_modes) > 1:
+            mode_row = layout.row(align=True)
+            preview_mode_button = mode_row.row(align=True)
+            preview_mode_button.enabled = hud_active
+            preview_mode_button.prop_enum(
+                check_settings,
+                "mode",
+                'PREVIEW',
+                text=translate("Heatmap"),
+            )
+
+            check_mode_button = mode_row.row(align=True)
+            check_mode_button.enabled = hud_active or (
+                getattr(context, "mode", "") == 'EDIT_MESH' and check_settings.mode == 'PREVIEW'
+            )
+            check_mode_button.prop_enum(
+                check_settings,
+                "mode",
+                'CHECK',
+                text=translate("Check"),
+            )
 
         if not hud_active:
             return
 
-        if check_settings.mode == 'PREVIEW':
+        if effective_mode == 'PREVIEW':
             box = layout.box()
             box.label(text=translate("Heatmap Results"))
             _draw_table_header(box, PREVIEW_COLUMNS, check_settings, "preview_sort_by", "preview_sort_descending")
