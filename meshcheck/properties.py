@@ -266,7 +266,11 @@ def _update_mode(self, context):
 
                 if (
                     self.preview_results
-                    and apply_heatmap(context, scope=self.scope) > 0
+                    and apply_heatmap(
+                        context,
+                        scope=self.scope,
+                        precomputed_values=get_preview_tris_values(context),
+                    ) > 0
                 ):
                     sync_preview_focus(context)
                     invalidate_preview_cache(context)
