@@ -675,17 +675,21 @@ def _refresh_object_mode_active_check_if_needed(context):
         return True
 
     current_signature = _get_active_check_signature(context)
+    scene_dirty = bool(scene.get(CHECK_SCENE_DIRTY_KEY))
     if (
         active_name
         and scene.get(ACTIVE_CHECK_OBJECT_KEY, "") == active_name
         and scene.get(ACTIVE_CHECK_SIGNATURE_KEY, "") == current_signature
         and current_signature
+        and not scene_dirty
     ):
         return False
 
     refreshed = refresh_active_check_result(context, replace_results=True)
     scene[ACTIVE_CHECK_OBJECT_KEY] = active_name
     scene[ACTIVE_CHECK_SIGNATURE_KEY] = _get_active_check_signature(context)
+    if refreshed and CHECK_SCENE_DIRTY_KEY in scene:
+        del scene[CHECK_SCENE_DIRTY_KEY]
     return refreshed
 
 
