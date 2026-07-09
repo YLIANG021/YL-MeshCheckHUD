@@ -104,11 +104,23 @@ def draw_check_detail(container, context, settings):
         _draw_check_icon(row, settings, definition, enabled)
 
         detail_row = row.row(align=True)
-        split = detail_row.split(factor=0.72, align=True)
-        split.enabled = enabled
+        split = detail_row.split(factor=0.66, align=True)
         label_cell = split.row(align=True)
+        label_cell.enabled = enabled
         label_cell.label(text=_check_label(definition, settings))
 
-        value_cell = split.row(align=True)
+        action_cell = split.row(align=True)
+        value_cell = action_cell.row(align=True)
+        value_cell.enabled = enabled
         value_cell.alignment = 'RIGHT'
         value_cell.label(text=f"{count:,}" if enabled else "—")
+
+        button_cell = action_cell.row(align=True)
+        button_cell.enabled = enabled and count > 0
+        op = button_cell.operator(
+            "yl_omnihud.select_check_findings",
+            text="",
+            icon='RESTRICT_SELECT_OFF',
+        )
+        op.check_id = definition["id"]
+        op.object_name = object_name

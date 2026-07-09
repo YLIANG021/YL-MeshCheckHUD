@@ -1,3 +1,4 @@
+import bmesh
 import bpy
 
 from ..feature_flags import (
@@ -8,6 +9,16 @@ from ..feature_flags import (
 )
 from ..heatmap.logic import apply_heatmap, clear_heatmap, is_heatmap_active, set_preview_owner
 from .definitions import CHECK_DEFINITIONS, get_check_definition
+from .core.config import (
+    get_double_epsilon,
+    get_long_tri_degenerate_epsilon,
+    get_long_tri_ratio_threshold,
+    get_missing_sharp_angle_radians,
+    get_missing_sharp_skip_marked,
+    get_pole_threshold,
+    get_tiny_face_area_threshold,
+)
+from .core.geometry import MIN_DOUBLE_EPSILON
 from .core.results import (
     can_reuse_check_results,
     clear_check_results,
@@ -28,6 +39,19 @@ from .core.runtime import tag_check_redraw, set_meshcheck_owner
 translate = bpy.app.translations.pgettext_iface
 
 
+CHECK_SELECTION_MODES = {
+    "NGONS": 'FACE',
+    "DOUBLES": 'VERT',
+    "ISOLATED_VERTS": 'VERT',
+    "LONG_TRIS": 'FACE',
+    "TINY_FACES": 'FACE',
+    "TRI_FACES": 'FACE',
+    "POLES": 'VERT',
+    "NON_MANIFOLD": 'EDGE',
+    "MISSING_SHARP": 'EDGE',
+}
+
+
 def _sync_meshcheck_depsgraph_handler(context):
     from .handlers import sync_depsgraph_handler_state
 
@@ -46,6 +70,158 @@ def _is_sortable_check_column(settings, sort_by):
     if definition is None:
         return False
     return getattr(settings, definition["show_prop"], False)
+
+
+def _triangle_long_ratio(a, b, c, zero_face_epsilon):
+    edge_lengths = (
+        (b - a).length,
+        (c - b).length,
+        (a - c).length,
+    )
+    longest_edge = max(edge_lengths)
+    area2 = (b - a).cross(c - a).length
+    if area2 <= zero_face_epsilon:
+        return float("inf")
+    denominator = zero_face_epsilon if zero_face_epsilon > 0.0 else 1e-30
+    shortest_altitude = area2 / max(longest_edge, denominator)
+    if shortest_altitude <= zero_face_epsilon:
+        return float("inf")
+    return longest_edge / shortest_altitude
+
+
+def _set_mesh_select_mode(context, select_mode):
+    tool_settings = getattr(context, "tool_settings", None)
+    if tool_settings is not None:
+        if select_mode == 'VERT':
+            tool_settings.mesh_select_mode = (True, False, False)
+        elif select_mode == 'EDGE':
+            tool_settings.mesh_select_mode = (False, True, False)
+        else:
+            tool_settings.mesh_select_mode = (False, False, True)
+    try:
+        bpy.ops.mesh.select_mode(type=select_mode)
+    except RuntimeError:
+        pass
+
+
+def _clear_bmesh_selection(bm):
+    for face in bm.faces:
+        face.select_set(False)
+    for edge in bm.edges:
+        edge.select_set(False)
+    for vert in bm.verts:
+        vert.select_set(False)
+
+
+def _select_face_findings(context, bm, check_id):
+    count = 0
+    tiny_face_threshold = get_tiny_face_area_threshold(context) if check_id == "TINY_FACES" else None
+    long_tri_threshold = get_long_tri_ratio_threshold(context) if check_id == "LONG_TRIS" else None
+    zero_face_epsilon = get_long_tri_degenerate_epsilon() if check_id == "LONG_TRIS" else None
+
+    for face in bm.faces:
+        vert_count = len(face.verts)
+        matched = False
+        if check_id == "NGONS":
+            matched = vert_count > 4
+        elif check_id == "TRI_FACES":
+            matched = vert_count == 3
+        elif check_id == "TINY_FACES":
+            matched = face.calc_area() <= tiny_face_threshold
+        elif check_id == "LONG_TRIS" and vert_count == 3:
+            matched = (
+                _triangle_long_ratio(
+                    face.verts[0].co,
+                    face.verts[1].co,
+                    face.verts[2].co,
+                    zero_face_epsilon,
+                )
+                >= long_tri_threshold
+            )
+
+        if matched:
+            face.select_set(True)
+            count += 1
+
+    return count
+
+
+def _select_vertex_findings(context, bm, check_id):
+    count = 0
+    if check_id == "DOUBLES":
+        double_epsilon = max(get_double_epsilon(context), MIN_DOUBLE_EPSILON)
+        buckets = {}
+        for vert in bm.verts:
+            co = vert.co
+            key = (
+                round(co.x / double_epsilon),
+                round(co.y / double_epsilon),
+                round(co.z / double_epsilon),
+            )
+            buckets.setdefault(key, []).append(vert)
+
+        for verts in buckets.values():
+            if len(verts) <= 1:
+                continue
+            for vert in verts:
+                vert.select_set(True)
+                count += 1
+        return count
+
+    pole_threshold = get_pole_threshold(context) if check_id == "POLES" else None
+    for vert in bm.verts:
+        edge_count = len(vert.link_edges)
+        matched = (
+            edge_count == 0
+            if check_id == "ISOLATED_VERTS"
+            else check_id == "POLES" and edge_count > pole_threshold
+        )
+        if matched:
+            vert.select_set(True)
+            count += 1
+    return count
+
+
+def _select_edge_findings(context, bm, check_id):
+    count = 0
+    threshold = get_missing_sharp_angle_radians(context) if check_id == "MISSING_SHARP" else None
+    skip_marked = get_missing_sharp_skip_marked(context) if check_id == "MISSING_SHARP" else None
+
+    for edge in bm.edges:
+        if len(edge.verts) != 2:
+            continue
+
+        matched = False
+        is_manifold = edge.is_manifold
+        if check_id == "NON_MANIFOLD":
+            matched = not is_manifold
+        elif check_id == "MISSING_SHARP" and is_manifold and len(edge.link_faces) == 2:
+            if skip_marked and getattr(edge, "smooth", True) is False:
+                continue
+            try:
+                angle = edge.calc_face_angle_signed()
+            except (TypeError, ValueError, RuntimeError):
+                try:
+                    angle = edge.calc_face_angle()
+                except (TypeError, ValueError, RuntimeError):
+                    angle = 0.0
+            matched = abs(angle) > threshold
+
+        if matched:
+            edge.select_set(True)
+            count += 1
+
+    return count
+
+
+def _select_check_findings_in_bmesh(context, bm, check_id):
+    if check_id in {"NGONS", "LONG_TRIS", "TINY_FACES", "TRI_FACES"}:
+        return _select_face_findings(context, bm, check_id)
+    if check_id in {"DOUBLES", "ISOLATED_VERTS", "POLES"}:
+        return _select_vertex_findings(context, bm, check_id)
+    if check_id in {"NON_MANIFOLD", "MISSING_SHARP"}:
+        return _select_edge_findings(context, bm, check_id)
+    return 0
 
 
 def refresh_meshcheck_results(context):
@@ -310,6 +486,101 @@ class YLOMNIHUD_OT_refresh_meshcheck_results(bpy.types.Operator):
         if checked_count <= 0:
             self.report({'WARNING'}, translate("No mesh objects found in the current scope"))
             return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class YLOMNIHUD_OT_select_check_findings(bpy.types.Operator):
+    bl_idname = "yl_omnihud.select_check_findings"
+    bl_label = "Select Check Findings"
+    bl_description = "Select all mesh elements found by this check"
+    bl_options = {'UNDO'}
+
+    check_id: bpy.props.StringProperty()
+    object_name: bpy.props.StringProperty()
+
+    @classmethod
+    def poll(cls, context):
+        return is_meshcheck_enabled() and getattr(context, "mode", None) in {'OBJECT', 'EDIT_MESH'}
+
+    def _target_object(self, context):
+        view_layer = getattr(context, "view_layer", None)
+        if view_layer is None:
+            return None
+
+        if self.object_name:
+            obj = view_layer.objects.get(self.object_name)
+            if obj is not None:
+                return obj
+
+        active_object = getattr(view_layer.objects, "active", None)
+        if active_object is not None and getattr(active_object, "type", None) == 'MESH':
+            return active_object
+        return None
+
+    def _activate_target_object(self, context, target):
+        if getattr(context, "mode", None) != 'OBJECT':
+            bpy.ops.object.mode_set(mode='OBJECT')
+
+        view_layer = context.view_layer
+        for obj in view_layer.objects:
+            try:
+                if obj.select_get():
+                    obj.select_set(False)
+            except (AttributeError, ReferenceError, RuntimeError):
+                pass
+
+        view_layer.objects.active = target
+        target.select_set(True)
+        bpy.ops.object.mode_set(mode='EDIT')
+
+    def execute(self, context):
+        settings = getattr(getattr(context, "scene", None), "yl_omnihud_meshcheck", None)
+        definition = get_check_definition(self.check_id, fallback=None)
+        if settings is None or definition is None:
+            return {'CANCELLED'}
+        if not getattr(settings, definition["show_prop"], False):
+            self.report({'WARNING'}, translate("This check is disabled"))
+            return {'CANCELLED'}
+
+        target = self._target_object(context)
+        if target is None or getattr(target, "type", None) != 'MESH' or getattr(target, "data", None) is None:
+            self.report({'WARNING'}, translate("No mesh object found"))
+            return {'CANCELLED'}
+
+        select_mode = CHECK_SELECTION_MODES.get(self.check_id)
+        if select_mode is None:
+            return {'CANCELLED'}
+
+        try:
+            self._activate_target_object(context, target)
+        except RuntimeError:
+            self.report({'WARNING'}, translate("Could not enter Edit Mode for the target object"))
+            return {'CANCELLED'}
+
+        mesh = target.data
+        try:
+            bm = bmesh.from_edit_mesh(mesh)
+        except (AttributeError, ReferenceError, RuntimeError, ValueError):
+            self.report({'WARNING'}, translate("Could not read the target mesh"))
+            return {'CANCELLED'}
+
+        bm.verts.ensure_lookup_table()
+        bm.edges.ensure_lookup_table()
+        bm.faces.ensure_lookup_table()
+        bm.verts.index_update()
+        bm.edges.index_update()
+        bm.faces.index_update()
+
+        _set_mesh_select_mode(context, select_mode)
+        _clear_bmesh_selection(bm)
+        selected_count = _select_check_findings_in_bmesh(context, bm, self.check_id)
+        bm.select_flush_mode()
+        bmesh.update_edit_mesh(mesh, loop_triangles=False, destructive=False)
+
+        if selected_count <= 0:
+            self.report({'WARNING'}, translate("No matching mesh elements found"))
+            return {'CANCELLED'}
+
         return {'FINISHED'}
 
 
