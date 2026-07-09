@@ -13,6 +13,7 @@ from .core.results import (
     clear_check_results,
     clear_preview_results,
     get_preview_tris_values,
+    refresh_active_check_result,
     refresh_edit_mode_active_check_result,
     sync_active_check_selection,
     sync_active_preview_selection,
@@ -77,6 +78,26 @@ def refresh_meshcheck_results(context):
             sync_preview_focus(context)
         return checked_count, ranked_count
 
+    if getattr(context, "mode", "") == 'EDIT_MESH':
+        checked_count = 1 if refresh_edit_mode_active_check_result(context) else 0
+        problem_count = _active_check_problem_count(settings)
+        if checked_count <= 0:
+            clear_check_results(context)
+            if settings.show_overlay:
+                settings.show_overlay = False
+            _sync_meshcheck_depsgraph_handler(context)
+        return checked_count, problem_count
+
+    if not getattr(settings, "check_use_object_list", False):
+        checked_count = 1 if refresh_active_check_result(context, replace_results=True) else 0
+        problem_count = _active_check_problem_count(settings)
+        if checked_count <= 0:
+            clear_check_results(context)
+            if settings.show_overlay:
+                settings.show_overlay = False
+        _sync_meshcheck_depsgraph_handler(context)
+        return checked_count, problem_count
+
     checked_count, problem_count = run_check(context)
     if checked_count <= 0:
         clear_check_results(context)
@@ -89,6 +110,13 @@ def refresh_meshcheck_results(context):
         set_meshcheck_owner(context)
     _sync_meshcheck_depsgraph_handler(context)
     return checked_count, problem_count
+
+
+def _active_check_problem_count(settings):
+    if settings is None or not settings.check_results:
+        return 0
+    index = max(0, min(settings.active_check_index, len(settings.check_results) - 1))
+    return 1 if getattr(settings.check_results[index], "has_findings", False) else 0
 
 
 def refresh_check_results_if_needed(context):
@@ -181,6 +209,16 @@ class YLOMNIHUD_OT_preview_meshcheck(bpy.types.Operator):
 
         if getattr(context, "mode", "") == 'EDIT_MESH':
             if not refresh_edit_mode_active_check_result(context):
+                settings.show_overlay = False
+                self.report({'WARNING'}, translate("No mesh objects found in the current scope"))
+                _sync_meshcheck_depsgraph_handler(context)
+                return {'CANCELLED'}
+            _sync_meshcheck_depsgraph_handler(context)
+            return {'FINISHED'}
+
+        if not getattr(settings, "check_use_object_list", False):
+            checked_count, problem_count = refresh_meshcheck_results(context)
+            if checked_count <= 0:
                 settings.show_overlay = False
                 self.report({'WARNING'}, translate("No mesh objects found in the current scope"))
                 _sync_meshcheck_depsgraph_handler(context)

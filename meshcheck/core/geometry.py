@@ -27,6 +27,71 @@ from .limits import (
 OBJECT_MEMOS = {}
 MIN_DOUBLE_EPSILON = 1e-9
 
+ALL_CHECK_IDS = frozenset(
+    (
+        "NGONS",
+        "DOUBLES",
+        "ISOLATED_VERTS",
+        "LONG_TRIS",
+        "TINY_FACES",
+        "TRI_FACES",
+        "POLES",
+        "NON_MANIFOLD",
+        "MISSING_SHARP",
+    )
+)
+
+CHECK_COUNT_FIELDS = {
+    "NGONS": "ngon_count",
+    "DOUBLES": "double_vert_count",
+    "ISOLATED_VERTS": "isolated_vert_count",
+    "LONG_TRIS": "long_tri_count",
+    "TINY_FACES": "tiny_face_count",
+    "TRI_FACES": "tri_face_count",
+    "POLES": "pole_count",
+    "NON_MANIFOLD": "non_manifold_count",
+    "MISSING_SHARP": "missing_sharp_edge_count",
+}
+
+CHECK_PAYLOAD_FIELDS = {
+    "NGONS": ("ngon_faces",),
+    "DOUBLES": ("double_points",),
+    "ISOLATED_VERTS": ("isolated_points",),
+    "LONG_TRIS": ("long_tri_segments",),
+    "TINY_FACES": ("tiny_face_points",),
+    "TRI_FACES": ("tri_faces",),
+    "POLES": ("pole_points",),
+    "NON_MANIFOLD": ("non_manifold_segments",),
+    "MISSING_SHARP": ("missing_sharp_segments",),
+}
+
+
+def _get_check_setting_signature(check_id, context=None):
+    if check_id == "DOUBLES":
+        return (round(max(get_double_epsilon(context), MIN_DOUBLE_EPSILON), 12),)
+    if check_id == "LONG_TRIS":
+        return (
+            round(get_long_tri_ratio_threshold(context), 6),
+            round(get_long_tri_degenerate_epsilon(), 12),
+        )
+    if check_id == "TINY_FACES":
+        return (round(get_tiny_face_area_threshold(context), 12),)
+    if check_id == "POLES":
+        return (int(get_pole_threshold(context)),)
+    if check_id == "MISSING_SHARP":
+        return (
+            round(get_missing_sharp_angle_radians(context), 12),
+            bool(get_missing_sharp_skip_marked(context)),
+        )
+    return ()
+
+
+def _get_check_setting_signatures(check_ids, context=None):
+    return {
+        check_id: _get_check_setting_signature(check_id, context)
+        for check_id in _resolve_enabled_ids(check_ids)
+    }
+
 
 def _get_mesh_object_state_signature(obj):
     if obj is None or getattr(obj, "data", None) is None:
@@ -195,6 +260,8 @@ class CheckGeometryMemo:
     mesh_key: int = 0
     mode_tag: str = ""
     enabled_ids: frozenset = field(default_factory=frozenset)
+    detailed_ids: set = field(default_factory=set)
+    check_signatures: dict = field(default_factory=dict)
     detailed: bool = True
     state_signature: tuple = field(default_factory=tuple)
     settings_signature: tuple = field(default_factory=tuple)
@@ -231,24 +298,31 @@ class CheckGeometryMemo:
         return memo
 
     def refresh(self, obj, depsgraph, enabled_ids=None, detailed=True, settings_signature=None):
+        check_ids = _resolve_enabled_ids(enabled_ids)
+        check_signatures = (
+            dict(settings_signature)
+            if isinstance(settings_signature, dict)
+            else _get_check_setting_signatures(check_ids, bpy.context)
+        )
+        mesh_key = int(obj.data.as_pointer()) if getattr(obj, "data", None) is not None else 0
+        mode_tag = getattr(obj, "mode", "")
+        state_signature = _get_mesh_object_state_signature(obj)
+        object_changed = (
+            self.mesh_key != mesh_key
+            or self.mode_tag != mode_tag
+            or self.state_signature != state_signature
+        )
+
         self.object_name = obj.name
-        self.mesh_key = int(obj.data.as_pointer()) if getattr(obj, "data", None) is not None else 0
-        self.mode_tag = getattr(obj, "mode", "")
-        self.enabled_ids = _resolve_enabled_ids(enabled_ids)
+        self.mesh_key = mesh_key
+        self.mode_tag = mode_tag
         self.detailed = bool(detailed)
-        self.state_signature = _get_mesh_object_state_signature(obj)
-        self.settings_signature = settings_signature or _get_check_settings_signature()
+        self.state_signature = state_signature
+        self.settings_signature = _get_check_settings_signature()
         self.tris = get_evaluated_object_triangle_count(obj, depsgraph)
 
-        self.non_manifold_segments.clear()
-        self.ngon_faces.clear()
-        self.tri_faces.clear()
-        self.double_points.clear()
-        self.long_tri_segments.clear()
-        self.tiny_face_points.clear()
-        self.pole_points.clear()
-        self.isolated_points.clear()
-        self.missing_sharp_segments.clear()
+        if object_changed:
+            self._clear_all_check_data()
 
         bm = _get_edit_bmesh(obj) if getattr(obj.data, "is_editmode", False) else _build_bmesh(obj, depsgraph)
         should_free_bm = bool(bm is not None and not getattr(obj.data, "is_editmode", False))
@@ -256,52 +330,106 @@ class CheckGeometryMemo:
             if bm is None:
                 return self
 
-            self._capture_geometry(bm)
+            stale_ids = self._get_stale_check_ids(
+                check_ids,
+                detailed=bool(detailed),
+                check_signatures=check_signatures,
+            )
+            if stale_ids:
+                self._clear_check_data(stale_ids)
+                self._capture_geometry(bm, stale_ids)
+                self.enabled_ids = self.enabled_ids | stale_ids
+                if detailed:
+                    self.detailed_ids.update(stale_ids)
+                else:
+                    self.detailed_ids.difference_update(stale_ids)
+                for check_id in stale_ids:
+                    self.check_signatures[check_id] = check_signatures.get(check_id, ())
         finally:
             if should_free_bm:
                 bm.free()
 
         return self
 
-    def can_satisfy(self, enabled_ids=None, detailed=True):
+    def _clear_all_check_data(self):
+        self.enabled_ids = frozenset()
+        self.detailed_ids.clear()
+        self.check_signatures.clear()
+        self._clear_check_data(ALL_CHECK_IDS)
+
+    def _clear_check_data(self, check_ids):
+        for check_id in _resolve_enabled_ids(check_ids):
+            count_field = CHECK_COUNT_FIELDS.get(check_id)
+            if count_field:
+                setattr(self, count_field, 0)
+            for payload_field in CHECK_PAYLOAD_FIELDS.get(check_id, ()):
+                getattr(self, payload_field).clear()
+            self.enabled_ids = self.enabled_ids - {check_id}
+            self.detailed_ids.discard(check_id)
+            self.check_signatures.pop(check_id, None)
+
+    def _get_stale_check_ids(self, enabled_ids=None, detailed=True, check_signatures=None):
+        expected_ids = _resolve_enabled_ids(enabled_ids)
+        check_signatures = check_signatures or {}
+        stale_ids = set()
+        for check_id in expected_ids:
+            if check_id not in self.enabled_ids:
+                stale_ids.add(check_id)
+                continue
+            if detailed and check_id not in self.detailed_ids:
+                stale_ids.add(check_id)
+                continue
+            if self.check_signatures.get(check_id) != check_signatures.get(check_id, ()):
+                stale_ids.add(check_id)
+        return frozenset(stale_ids)
+
+    def can_satisfy(self, enabled_ids=None, detailed=True, check_signatures=None):
         expected_ids = _resolve_enabled_ids(enabled_ids)
         if not expected_ids.issubset(self.enabled_ids):
             return False
-        if detailed and not self.detailed:
+        if detailed and not expected_ids.issubset(self.detailed_ids):
             return False
+        check_signatures = check_signatures or {}
+        for check_id in expected_ids:
+            if self.check_signatures.get(check_id) != check_signatures.get(check_id, ()):
+                return False
         return True
 
     def is_stale(self, obj, enabled_ids=None, detailed=True, settings_signature=None):
         if obj is None or getattr(obj, "data", None) is None:
             return True
-        if not self.can_satisfy(enabled_ids=enabled_ids, detailed=detailed):
+        check_signatures = (
+            dict(settings_signature)
+            if isinstance(settings_signature, dict)
+            else _get_check_setting_signatures(enabled_ids, bpy.context)
+        )
+        if not self.can_satisfy(
+            enabled_ids=enabled_ids,
+            detailed=detailed,
+            check_signatures=check_signatures,
+        ):
             return True
         return (
             self.mesh_key != int(obj.data.as_pointer())
             or self.mode_tag != getattr(obj, "mode", "")
             or self.state_signature != _get_mesh_object_state_signature(obj)
-            or self.settings_signature != (settings_signature or _get_check_settings_signature())
+            or not self.can_satisfy(
+                enabled_ids=enabled_ids,
+                detailed=detailed,
+                check_signatures=check_signatures,
+            )
         )
 
-    def _capture_geometry(self, bm):
-        self._capture_faces(bm)
-        self._capture_verts(bm)
-        self._capture_edges(bm)
+    def _capture_geometry(self, bm, check_ids):
+        self._capture_faces(bm, check_ids)
+        self._capture_verts(bm, check_ids)
+        self._capture_edges(bm, check_ids)
 
-    def _capture_faces(self, bm):
-        self.ngon_count = 0
-        self.ngon_faces = []
-        self.tri_face_count = 0
-        self.tri_faces = []
-        self.long_tri_count = 0
-        self.long_tri_segments = []
-        self.tiny_face_count = 0
-        self.tiny_face_points = []
-
-        capture_ngons = "NGONS" in self.enabled_ids
-        capture_tri_faces = "TRI_FACES" in self.enabled_ids
-        capture_long_tris = "LONG_TRIS" in self.enabled_ids
-        capture_tiny_faces = "TINY_FACES" in self.enabled_ids
+    def _capture_faces(self, bm, check_ids):
+        capture_ngons = "NGONS" in check_ids
+        capture_tri_faces = "TRI_FACES" in check_ids
+        capture_long_tris = "LONG_TRIS" in check_ids
+        capture_tiny_faces = "TINY_FACES" in check_ids
         if not (capture_ngons or capture_tri_faces or capture_long_tris or capture_tiny_faces):
             return
 
@@ -362,17 +490,10 @@ class CheckGeometryMemo:
                 _triangle_segment_payloads(a, b, c, face.normal)
             )
 
-    def _capture_verts(self, bm):
-        self.double_vert_count = 0
-        self.double_points = []
-        self.pole_count = 0
-        self.pole_points = []
-        self.isolated_vert_count = 0
-        self.isolated_points = []
-
-        capture_doubles = "DOUBLES" in self.enabled_ids
-        capture_poles = "POLES" in self.enabled_ids
-        capture_isolated = "ISOLATED_VERTS" in self.enabled_ids
+    def _capture_verts(self, bm, check_ids):
+        capture_doubles = "DOUBLES" in check_ids
+        capture_poles = "POLES" in check_ids
+        capture_isolated = "ISOLATED_VERTS" in check_ids
         if not (capture_doubles or capture_poles or capture_isolated):
             return
 
@@ -414,13 +535,9 @@ class CheckGeometryMemo:
                 if len(self.double_points) < MAX_POINT_PRIMITIVES:
                     self.double_points.append(_point_payload(vert.co, vert.normal))
 
-    def _capture_edges(self, bm):
-        self.non_manifold_count = 0
-        self.non_manifold_segments = []
-        self.missing_sharp_edge_count = 0
-        self.missing_sharp_segments = []
-        capture_non_manifold = "NON_MANIFOLD" in self.enabled_ids
-        capture_missing_sharp = "MISSING_SHARP" in self.enabled_ids
+    def _capture_edges(self, bm, check_ids):
+        capture_non_manifold = "NON_MANIFOLD" in check_ids
+        capture_missing_sharp = "MISSING_SHARP" in check_ids
         if not (capture_non_manifold or capture_missing_sharp):
             return
 
@@ -468,35 +585,31 @@ class CheckGeometryMemo:
                     )
                 )
 
-    def has_check_findings(self):
+    def has_check_findings(self, enabled_ids=None):
+        check_ids = _resolve_enabled_ids(enabled_ids)
         return any(
-            (
-                self.ngon_count,
-                self.double_vert_count,
-                self.long_tri_count,
-                self.tiny_face_count,
-                self.tri_face_count,
-                self.pole_count,
-                self.isolated_vert_count,
-                self.non_manifold_count,
-                self.missing_sharp_edge_count,
-            )
+            getattr(self, CHECK_COUNT_FIELDS[check_id], 0)
+            for check_id in check_ids
         )
 
-    def to_result_dict(self):
+    def _check_count(self, check_id, enabled_ids):
+        return getattr(self, CHECK_COUNT_FIELDS[check_id], 0) if check_id in enabled_ids else 0
+
+    def to_result_dict(self, enabled_ids=None):
+        check_ids = _resolve_enabled_ids(enabled_ids)
         return {
             "object_name": self.object_name,
             "tris": self.tris,
-            "ngon_count": self.ngon_count,
-            "double_vert_count": self.double_vert_count,
-            "long_tri_count": self.long_tri_count,
-            "tiny_face_count": self.tiny_face_count,
-            "tri_face_count": self.tri_face_count,
-            "pole_count": self.pole_count,
-            "isolated_vert_count": self.isolated_vert_count,
-            "non_manifold_count": self.non_manifold_count,
-            "missing_sharp_edge_count": self.missing_sharp_edge_count,
-            "has_findings": self.has_check_findings(),
+            "ngon_count": self._check_count("NGONS", check_ids),
+            "double_vert_count": self._check_count("DOUBLES", check_ids),
+            "long_tri_count": self._check_count("LONG_TRIS", check_ids),
+            "tiny_face_count": self._check_count("TINY_FACES", check_ids),
+            "tri_face_count": self._check_count("TRI_FACES", check_ids),
+            "pole_count": self._check_count("POLES", check_ids),
+            "isolated_vert_count": self._check_count("ISOLATED_VERTS", check_ids),
+            "non_manifold_count": self._check_count("NON_MANIFOLD", check_ids),
+            "missing_sharp_edge_count": self._check_count("MISSING_SHARP", check_ids),
+            "has_findings": self.has_check_findings(check_ids),
         }
 
     def to_overlay_payload(self, matrix_world, visible_ids=None):
@@ -569,11 +682,12 @@ def get_geometry_memo(context, obj, depsgraph=None, rebuild=True, enabled_ids=No
     if obj is None:
         return None
 
-    settings_signature = _get_check_settings_signature(context)
+    check_ids = _resolve_enabled_ids(enabled_ids)
+    settings_signature = _get_check_setting_signatures(check_ids, context)
     memo = OBJECT_MEMOS.get(obj.name)
     if memo is not None and not memo.is_stale(
         obj,
-        enabled_ids=enabled_ids,
+        enabled_ids=check_ids,
         detailed=detailed,
         settings_signature=settings_signature,
     ):
@@ -588,10 +702,13 @@ def get_geometry_memo(context, obj, depsgraph=None, rebuild=True, enabled_ids=No
         except (AttributeError, ReferenceError, RuntimeError):
             return None
 
-    memo = CheckGeometryMemo.from_object(
+    if memo is None:
+        memo = CheckGeometryMemo()
+        OBJECT_MEMOS[obj.name] = memo
+    memo.refresh(
         obj,
         depsgraph,
-        enabled_ids=enabled_ids,
+        enabled_ids=check_ids,
         detailed=detailed,
         settings_signature=settings_signature,
     )

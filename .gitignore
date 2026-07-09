@@ -11,3 +11,5 @@ __pycache__/
 *.blend@
 *.blend~
 *.autosave
+
+_estimate_tris_benchmark.py

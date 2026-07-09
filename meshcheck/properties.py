@@ -8,6 +8,7 @@ from .core.results import (
     clear_check_results,
     clear_preview_results,
     get_preview_tris_values,
+    refresh_active_check_result,
     refresh_edit_mode_active_check_overlay,
     refresh_edit_mode_active_check_result,
     run_check,
@@ -17,7 +18,7 @@ from .core.results import (
     sync_active_preview_selection,
     sync_preview_focus,
 )
-from .operators import refresh_check_results_if_needed
+from .operators import refresh_check_results_if_needed, refresh_meshcheck_results
 from .core.runtime import (
     CHECK_LIST_SYNC_KEY,
     invalidate_check_cache,
@@ -207,7 +208,10 @@ def _update_scope(self, context):
                     clear_heatmap(context)
                     clear_preview_results(context)
         else:
-            checked_count, _problem_count = run_check(context)
+            if self.check_use_object_list:
+                checked_count, _problem_count = run_check(context)
+            else:
+                checked_count = 1 if refresh_active_check_result(context, replace_results=True) else 0
             if checked_count == 0:
                 clear_check_results(context)
                 self.show_overlay = False
@@ -293,12 +297,13 @@ def _update_mode(self, context):
                 if is_heatmap_active(context):
                     clear_heatmap(context)
                 set_meshcheck_owner(context)
-                if can_reuse_check_results(context):
+                if self.check_use_object_list and can_reuse_check_results(context):
                     self.show_overlay = True
                     sync_active_check_selection(context)
                     tag_check_redraw(context)
                 else:
-                    checked_count, _problem_count = run_check(context)
+                    self.show_overlay = True
+                    checked_count, _problem_count = refresh_meshcheck_results(context)
                     self.show_overlay = checked_count > 0
                     if checked_count == 0:
                         clear_check_results(context)
@@ -356,7 +361,29 @@ def _refresh_check_results_if_needed(settings, context):
     if not settings.check_results and not settings.show_overlay:
         return
 
-    refresh_check_results_if_needed(context)
+    if getattr(settings, "check_use_object_list", False):
+        refresh_check_results_if_needed(context)
+    else:
+        refresh_active_check_result(context, replace_results=True)
+
+
+def _update_check_object_list(self, context):
+    if _is_syncing(context):
+        return
+    if not is_meshcheck_enabled():
+        invalidate_check_cache(context)
+        return
+    if context is None or self.mode != 'CHECK' or not self.show_overlay:
+        invalidate_check_cache(context)
+        return
+    if getattr(context, "mode", "") == 'EDIT_MESH':
+        refresh_edit_mode_active_check_result(context)
+    else:
+        checked_count, _problem_count = refresh_meshcheck_results(context)
+        if checked_count == 0:
+            clear_check_results(context)
+            self.show_overlay = False
+    invalidate_check_cache(context)
 
 
 def _refresh_edit_check_results_if_needed(settings, context):
@@ -540,6 +567,13 @@ class YLOMNIHUD_MeshCheckSettings(bpy.types.PropertyGroup):
         description="Draw check overlay in front of mesh surfaces",
         default=False,
         update=_update_overlay_visibility,
+        options={'SKIP_SAVE'},
+    )
+    check_use_object_list: BoolProperty(
+        name="Object List",
+        description="Check all objects in the current scope and show the object list",
+        default=False,
+        update=_update_check_object_list,
         options={'SKIP_SAVE'},
     )
     show_ngons: BoolProperty(name="Ngons", default=True, update=_update_check_visibility)

@@ -189,12 +189,13 @@ def _preview_result(context, obj, depsgraph):
 
 def _check_result(context, obj, depsgraph, detailed=False):
     settings = _meshcheck_settings_from_context(context)
+    enabled_ids = get_enabled_check_ids(settings)
     memo = get_geometry_memo(
         context,
         obj,
         depsgraph=depsgraph,
         rebuild=True,
-        enabled_ids=get_enabled_check_ids(settings),
+        enabled_ids=enabled_ids,
         detailed=detailed,
     )
     if memo is None:
@@ -211,7 +212,7 @@ def _check_result(context, obj, depsgraph, detailed=False):
             "missing_sharp_edge_count": 0,
             "has_findings": False,
         }
-    return memo.to_result_dict()
+    return memo.to_result_dict(enabled_ids=enabled_ids)
 
 
 def _sync_results_to_settings(context, results, mode="preview", active_index_override=None):
@@ -590,10 +591,10 @@ def can_reuse_check_results(context):
     return not has_refresh_signature_changed(context, mode="check")
 
 
-def refresh_active_check_result(context):
+def refresh_active_check_result(context, replace_results=False):
     scene = getattr(context, "scene", None)
     settings = getattr(scene, "yl_omnihud_meshcheck", None) if scene is not None else None
-    if settings is None or settings.mode != 'CHECK' or not settings.show_overlay or not settings.check_results:
+    if settings is None or settings.mode != 'CHECK' or not settings.show_overlay:
         return False
 
     active_object = _active_mesh_object(context)
@@ -601,7 +602,7 @@ def refresh_active_check_result(context):
         return False
 
     active_name = active_object.name
-    if _find_result_index_by_object_name(settings.check_results, active_name) < 0:
+    if not replace_results and _find_result_index_by_object_name(settings.check_results, active_name) < 0:
         return False
 
     try:
@@ -609,8 +610,25 @@ def refresh_active_check_result(context):
     except (AttributeError, ReferenceError, RuntimeError):
         return False
 
-    invalidate_geometry_memos(active_name)
     updated_item = _check_result(context, active_object, depsgraph)
+
+    if replace_results:
+        _sync_results_to_settings(
+            context,
+            [updated_item],
+            mode="check",
+            active_index_override=0,
+        )
+        _store_check_result_states(
+            scene,
+            {
+                active_name: _get_check_result_state_signature(context, active_object),
+            },
+        )
+        if scene is not None and CHECK_REFRESH_SIGNATURE_KEY in scene:
+            del scene[CHECK_REFRESH_SIGNATURE_KEY]
+        invalidate_check_cache(context)
+        return True
 
     results = [_check_item_to_dict(item) for item in settings.check_results]
     replaced = False

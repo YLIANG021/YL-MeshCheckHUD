@@ -128,6 +128,18 @@ def _draw_scope_picker(container, settings):
     row.prop(settings, "scope", text="")
 
 
+def _draw_check_object_list_toggle(container, settings, enabled=True):
+    row = container.row(align=True)
+    row.enabled = enabled
+    row.prop(
+        settings,
+        "check_use_object_list",
+        text="",
+        icon='WORDWRAP_ON',
+        toggle=True,
+    )
+
+
 def _draw_table_header(container, columns, settings, sort_attr, descending_attr):
     row = container.row(align=True)
     row.enabled = getattr(bpy.context, "mode", None) == 'OBJECT'
@@ -419,6 +431,13 @@ class YLOMNIHUD_PT_meshcheck(bpy.types.Panel):
         if len(enabled_modes) == 1 and effective_mode is not None:
             preview_op.mode_override = effective_mode
 
+        check_object_list_toggle_enabled = (
+            meshcheck_enabled
+            and hud_active
+            and effective_mode == 'CHECK'
+            and getattr(context, "mode", "") == 'OBJECT'
+        )
+
         if meshcheck_enabled:
             xray_button = action_row.row(align=True)
             xray_button.enabled = effective_mode == 'CHECK' and check_settings.show_overlay
@@ -429,6 +448,12 @@ class YLOMNIHUD_PT_meshcheck(bpy.types.Panel):
                 icon='XRAY',
                 toggle=True,
             )
+            if len(enabled_modes) == 1 and effective_mode == 'CHECK':
+                _draw_check_object_list_toggle(
+                    action_row,
+                    check_settings,
+                    enabled=check_object_list_toggle_enabled,
+                )
 
         if len(enabled_modes) > 1:
             mode_row = layout.row(align=True)
@@ -441,7 +466,8 @@ class YLOMNIHUD_PT_meshcheck(bpy.types.Panel):
                 text=translate("Heatmap"),
             )
 
-            check_mode_button = mode_row.row(align=True)
+            check_mode_group = mode_row.row(align=True)
+            check_mode_button = check_mode_group.row(align=True)
             check_mode_button.enabled = hud_active or (
                 getattr(context, "mode", "") == 'EDIT_MESH' and check_settings.mode == 'PREVIEW'
             )
@@ -450,6 +476,11 @@ class YLOMNIHUD_PT_meshcheck(bpy.types.Panel):
                 "mode",
                 'CHECK',
                 text=translate("Check"),
+            )
+            _draw_check_object_list_toggle(
+                check_mode_group,
+                check_settings,
+                enabled=check_object_list_toggle_enabled,
             )
 
         if not hud_active:

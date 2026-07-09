@@ -6,6 +6,7 @@ from .draw import draw_callback_view
 from .core.results import (
     clear_check_results,
     clear_preview_results,
+    refresh_active_check_result,
     refresh_edit_mode_active_check_overlay,
     refresh_edit_mode_active_check_result,
     sync_results_to_active_object,
@@ -557,6 +558,7 @@ def _scene_needs_cleanup(scene):
         or settings.check_results
         or settings.show_overlay
         or settings.check_use_xray
+        or settings.check_use_object_list
         or settings.mode != 'PREVIEW'
         or settings.scope != 'VISIBLE'
     ):
@@ -627,7 +629,8 @@ def _process_object_mode_depsgraph_update(
     if force_check_scene_dirty:
         scene[CHECK_SCENE_DIRTY_KEY] = True
 
-    sync_results_to_active_object(context)
+    if not _refresh_object_mode_active_check_if_needed(context):
+        sync_results_to_active_object(context)
 
     if (
         edit_to_object
@@ -647,6 +650,43 @@ def _process_object_mode_depsgraph_update(
     current_object, _active_object = _get_active_mesh_name(context)
     scene[ACTIVE_CHECK_OBJECT_KEY] = current_object
     scene[ACTIVE_CHECK_SIGNATURE_KEY] = _get_active_check_signature(context)
+
+
+def _refresh_object_mode_active_check_if_needed(context):
+    scene = getattr(context, "scene", None)
+    settings = getattr(scene, "yl_omnihud_meshcheck", None) if scene is not None else None
+    if (
+        context is None
+        or scene is None
+        or settings is None
+        or getattr(context, "mode", "") != 'OBJECT'
+        or settings.mode != 'CHECK'
+        or not settings.show_overlay
+        or getattr(settings, "check_use_object_list", False)
+    ):
+        return False
+
+    active_name, _active_object = _get_active_mesh_name(context)
+    if not active_name:
+        clear_check_results(context)
+        settings.show_overlay = False
+        scene[ACTIVE_CHECK_OBJECT_KEY] = ""
+        scene[ACTIVE_CHECK_SIGNATURE_KEY] = ""
+        return True
+
+    current_signature = _get_active_check_signature(context)
+    if (
+        active_name
+        and scene.get(ACTIVE_CHECK_OBJECT_KEY, "") == active_name
+        and scene.get(ACTIVE_CHECK_SIGNATURE_KEY, "") == current_signature
+        and current_signature
+    ):
+        return False
+
+    refreshed = refresh_active_check_result(context, replace_results=True)
+    scene[ACTIVE_CHECK_OBJECT_KEY] = active_name
+    scene[ACTIVE_CHECK_SIGNATURE_KEY] = _get_active_check_signature(context)
+    return refreshed
 
 
 def _meshcheck_needs_depsgraph_handler(context):
@@ -716,6 +756,7 @@ def on_exit_pre(dummy=None):
             settings.scope = 'VISIBLE'
             settings.show_overlay = False
             settings.check_use_xray = False
+            settings.check_use_object_list = False
             if PREVIEW_LIST_SYNC_KEY in scene:
                 del scene[PREVIEW_LIST_SYNC_KEY]
             if CHECK_LIST_SYNC_KEY in scene:
@@ -828,7 +869,8 @@ def on_depsgraph_update(scene=None, depsgraph=None):
         return
 
     if not (has_mesh_geometry_update or edit_to_object or force_check_scene_dirty):
-        sync_results_to_active_object(context)
+        if not _refresh_object_mode_active_check_if_needed(context):
+            sync_results_to_active_object(context)
         sync_depsgraph_handler_state(context)
         return
 

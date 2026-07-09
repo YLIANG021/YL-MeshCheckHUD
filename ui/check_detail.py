@@ -9,10 +9,13 @@ translate = bpy.app.translations.pgettext_iface
 
 def should_draw_check_detail(context, settings):
     return (
-        getattr(context, "mode", "") == 'EDIT_MESH'
-        and settings is not None
+        settings is not None
         and getattr(settings, "mode", "") == 'CHECK'
         and bool(getattr(settings, "show_overlay", False))
+        and (
+            getattr(context, "mode", "") == 'EDIT_MESH'
+            or not getattr(settings, "check_use_object_list", False)
+        )
     )
 
 

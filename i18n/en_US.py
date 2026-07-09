@@ -170,6 +170,8 @@ MESSAGES = [
     "Sharp Offset",
     "X-Ray Check Overlay",
     "Draw check overlay in front of mesh surfaces",
+    "Object List",
+    "Check all objects in the current scope and show the object list",
     "Longest edge divided by shortest altitude for needle triangles",
     "Faces at or below this area are classified as dust faces",
     "Degenerate triangle epsilon used by needle detection",
