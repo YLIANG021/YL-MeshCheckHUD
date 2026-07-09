@@ -170,6 +170,8 @@ TRANSLATIONS = {
     ("*", 'Sharp Offset'): 'シャープオフセット',
     ("*", 'X-Ray Check Overlay'): 'X-Ray チェック表示',
     ("*", 'Draw check overlay in front of mesh surfaces'): 'チェックオーバーレイをメッシュ前面に描画します',
+    ("*", 'Object List'): 'オブジェクトリスト',
+    ("*", 'Check all objects in the current scope and show the object list'): '現在の対象範囲内のすべてのオブジェクトをチェックし、オブジェクトリストを表示します',
     ("*", 'Longest edge divided by shortest altitude for needle triangles'): '細長三角形を判定するための、最長辺を最短の高さで割った値',
     ("*", 'Faces at or below this area are classified as dust faces'): 'この面積以下の面は極小面として分類されます',
     ("*", 'Degenerate triangle epsilon used by needle detection'): '細長三角形の検出に使用する退化三角形イプシロン',

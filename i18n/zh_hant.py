@@ -170,6 +170,8 @@ TRANSLATIONS = {
     ("*", 'Sharp Offset'): '銳邊偏移',
     ("*", 'X-Ray Check Overlay'): 'X-Ray 檢查疊加',
     ("*", 'Draw check overlay in front of mesh surfaces'): '讓檢查疊加顯示在網格前方',
+    ("*", 'Object List'): '物體列表',
+    ("*", 'Check all objects in the current scope and show the object list'): '檢查目前範圍內的所有物體並顯示物體列表',
     ("*", 'Longest edge divided by shortest altitude for needle triangles'): '用於判定狹長三角形的最長邊與最短高之比',
     ("*", 'Faces at or below this area are classified as dust faces'): '面積小於或等於此值的面會被歸類為極小面',
     ("*", 'Degenerate triangle epsilon used by needle detection'): '狹長三角形檢測使用的退化三角形容差',

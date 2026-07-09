@@ -170,6 +170,8 @@ TRANSLATIONS = {
     ('*', 'Sharp Offset'): 'Przesunięcie ostrych krawędzi',
     ('*', 'X-Ray Check Overlay'): 'Nakładka X-Ray',
     ('*', 'Draw check overlay in front of mesh surfaces'): 'Rysuj nakładkę kontroli przed siatką',
+    ('*', 'Object List'): 'Lista obiektów',
+    ('*', 'Check all objects in the current scope and show the object list'): 'Sprawdź wszystkie obiekty w bieżącym zakresie i pokaż listę obiektów',
     ('*', 'Longest edge divided by shortest altitude for needle triangles'): 'Najdłuższa krawędź podzielona przez najkrótszą wysokość dla smukłych trójkątów',
     ('*', 'Faces at or below this area are classified as dust faces'): 'Ściany o polu równym lub mniejszym od tej wartości są klasyfikowane jako małe ściany',
     ('*', 'Degenerate triangle epsilon used by needle detection'): 'Epsilon zdegenerowanego trójkąta używany przy wykrywaniu smukłych trójkątów',

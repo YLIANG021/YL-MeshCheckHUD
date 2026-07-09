@@ -170,6 +170,8 @@ TRANSLATIONS = {
     ("*", 'Sharp Offset'): 'Độ lệch cạnh sắc',
     ("*", 'X-Ray Check Overlay'): 'Lớp phủ kiểm tra X-Ray',
     ("*", 'Draw check overlay in front of mesh surfaces'): 'Vẽ lớp phủ kiểm tra phía trước bề mặt mesh',
+    ("*", 'Object List'): 'Danh sách đối tượng',
+    ("*", 'Check all objects in the current scope and show the object list'): 'Kiểm tra tất cả đối tượng trong phạm vi hiện tại và hiển thị danh sách đối tượng',
     ("*", 'Longest edge divided by shortest altitude for needle triangles'): 'Cạnh dài nhất chia cho đường cao ngắn nhất để nhận diện tam giác mảnh',
     ("*", 'Faces at or below this area are classified as dust faces'): 'Các mặt có diện tích nhỏ hơn hoặc bằng giá trị này được phân loại là mặt siêu nhỏ',
     ("*", 'Degenerate triangle epsilon used by needle detection'): 'Epsilon tam giác suy biến dùng để phát hiện tam giác mảnh',

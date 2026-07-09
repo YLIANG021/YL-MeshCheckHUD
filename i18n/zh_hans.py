@@ -170,6 +170,8 @@ TRANSLATIONS = {
     ("*", 'Sharp Offset'): '锐边偏移',
     ("*", 'X-Ray Check Overlay'): '检查 X-Ray 叠加',
     ("*", 'Draw check overlay in front of mesh surfaces'): '让检查叠加显示在网格表面前方',
+    ("*", 'Object List'): '物体列表',
+    ("*", 'Check all objects in the current scope and show the object list'): '检查当前范围内的所有物体并显示物体列表',
     ("*", 'Longest edge divided by shortest altitude for needle triangles'): '用于判定狭长三角形的最长边与最短高之比',
     ("*", 'Faces at or below this area are classified as dust faces'): '面积小于或等于此值的面会被归类为极小面',
     ("*", 'Degenerate triangle epsilon used by needle detection'): '狭长三角形检测使用的退化三角形容差',

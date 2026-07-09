@@ -170,6 +170,8 @@ TRANSLATIONS = {
     ("*", 'Sharp Offset'): 'Смещение острых рёбер',
     ("*", 'X-Ray Check Overlay'): 'X-Ray наложение',
     ("*", 'Draw check overlay in front of mesh surfaces'): 'Рисовать наложение проверки поверх сетки',
+    ("*", 'Object List'): 'Список объектов',
+    ("*", 'Check all objects in the current scope and show the object list'): 'Проверять все объекты в текущей области и показывать список объектов',
     ("*", 'Longest edge divided by shortest altitude for needle triangles'): 'Самое длинное ребро, делённое на кратчайшую высоту, для определения игольчатых треугольников',
     ("*", 'Faces at or below this area are classified as dust faces'): 'Грани с площадью меньше или равной этому значению классифицируются как мелкие грани',
     ("*", 'Degenerate triangle epsilon used by needle detection'): 'Эпсилон вырожденного треугольника, используемый для поиска игольчатых треугольников',

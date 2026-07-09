@@ -170,6 +170,8 @@ TRANSLATIONS = {
     ('*', 'Sharp Offset'): '샤프 엣지 오프셋',
     ('*', 'X-Ray Check Overlay'): 'X-Ray 검사 오버레이',
     ('*', 'Draw check overlay in front of mesh surfaces'): '검사 오버레이를 메시 앞에 표시',
+    ('*', 'Object List'): '오브젝트 목록',
+    ('*', 'Check all objects in the current scope and show the object list'): '현재 범위의 모든 오브젝트를 검사하고 오브젝트 목록을 표시',
     ('*', 'Longest edge divided by shortest altitude for needle triangles'): '가느다란 삼각형을 판별하기 위한, 가장 긴 변을 가장 짧은 높이로 나눈 값',
     ('*', 'Faces at or below this area are classified as dust faces'): '이 면적 이하의 면은 작은 면으로 분류됩니다',
     ('*', 'Degenerate triangle epsilon used by needle detection'): '가느다란 삼각형 검출에 사용하는 퇴화 삼각형 엡실론',

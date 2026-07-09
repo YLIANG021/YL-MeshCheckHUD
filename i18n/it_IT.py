@@ -170,6 +170,8 @@ TRANSLATIONS = {
     ('*', 'Sharp Offset'): 'Offset spigoli vivi',
     ('*', 'X-Ray Check Overlay'): 'Overlay X-Ray della verifica',
     ('*', 'Draw check overlay in front of mesh surfaces'): "Disegna l'overlay di verifica davanti alla mesh",
+    ('*', 'Object List'): 'Elenco oggetti',
+    ('*', 'Check all objects in the current scope and show the object list'): "Controlla tutti gli oggetti nell'ambito corrente e mostra l'elenco oggetti",
     ('*', 'Longest edge divided by shortest altitude for needle triangles'): "Lato più lungo diviso per l'altezza più corta per i triangoli sottili",
     ('*', 'Faces at or below this area are classified as dust faces'): 'Le facce con area pari o inferiore a questo valore sono classificate come facce minuscole',
     ('*', 'Degenerate triangle epsilon used by needle detection'): 'Epsilon di triangolo degenere usato dal rilevamento dei triangoli sottili',

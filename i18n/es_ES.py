@@ -170,6 +170,8 @@ TRANSLATIONS = {
     ('*', 'Sharp Offset'): 'Desplazamiento de aristas sharp',
     ('*', 'X-Ray Check Overlay'): 'Superposición X-Ray de verificación',
     ('*', 'Draw check overlay in front of mesh surfaces'): 'Dibujar la superposición de verificación delante de la malla',
+    ('*', 'Object List'): 'Lista de objetos',
+    ('*', 'Check all objects in the current scope and show the object list'): 'Comprobar todos los objetos del alcance actual y mostrar la lista de objetos',
     ('*', 'Longest edge divided by shortest altitude for needle triangles'): 'Arista más larga dividida por la altura más corta para triángulos alargados',
     ('*', 'Faces at or below this area are classified as dust faces'): 'Las caras con un área igual o inferior a este valor se clasifican como caras diminutas',
     ('*', 'Degenerate triangle epsilon used by needle detection'): 'Épsilon de triángulo degenerado usado para detectar triángulos alargados',

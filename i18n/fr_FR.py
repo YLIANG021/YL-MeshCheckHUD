@@ -170,6 +170,8 @@ TRANSLATIONS = {
     ('*', 'Sharp Offset'): 'Décalage des arêtes vives',
     ('*', 'X-Ray Check Overlay'): 'Surimpression X-Ray',
     ('*', 'Draw check overlay in front of mesh surfaces'): 'Dessiner la surimpression de contrôle devant le maillage',
+    ('*', 'Object List'): "Liste d'objets",
+    ('*', 'Check all objects in the current scope and show the object list'): "Contrôler tous les objets de la portée actuelle et afficher la liste d'objets",
     ('*', 'Longest edge divided by shortest altitude for needle triangles'): 'Arête la plus longue divisée par la plus courte hauteur pour les triangles effilés',
     ('*', 'Faces at or below this area are classified as dust faces'): 'Les faces dont l’aire est inférieure ou égale à cette valeur sont classées comme faces minuscules',
     ('*', 'Degenerate triangle epsilon used by needle detection'): 'Epsilon de triangle dégénéré utilisé pour détecter les triangles effilés',

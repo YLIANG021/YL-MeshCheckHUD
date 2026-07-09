@@ -170,6 +170,8 @@ TRANSLATIONS = {
     ('*', 'Sharp Offset'): 'Versatz scharfer Kanten',
     ('*', 'X-Ray Check Overlay'): 'X-Ray-Overlay',
     ('*', 'Draw check overlay in front of mesh surfaces'): 'Check-Overlay vor dem Mesh zeichnen',
+    ('*', 'Object List'): 'Objektliste',
+    ('*', 'Check all objects in the current scope and show the object list'): 'Alle Objekte im aktuellen Bereich prüfen und die Objektliste anzeigen',
     ('*', 'Longest edge divided by shortest altitude for needle triangles'): 'Längste Kante geteilt durch die kürzeste Höhe für Nadel-Dreiecke',
     ('*', 'Faces at or below this area are classified as dust faces'): 'Flächen mit dieser oder geringeren Fläche werden als Kleinstflächen klassifiziert',
     ('*', 'Degenerate triangle epsilon used by needle detection'): 'Epsilon für degenerierte Dreiecke bei der Erkennung von Nadel-Dreiecken',
