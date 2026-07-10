@@ -1,6 +1,7 @@
 import bmesh
 import bpy
 from dataclasses import dataclass, field
+from math import floor
 
 from mathutils import Vector
 from mathutils.geometry import tessellate_polygon
@@ -91,6 +92,64 @@ def _get_check_setting_signatures(check_ids, context=None):
         check_id: _get_check_setting_signature(check_id, context)
         for check_id in _resolve_enabled_ids(check_ids)
     }
+
+
+def _double_bucket_key(co, epsilon):
+    return (
+        int(floor(co.x / epsilon)),
+        int(floor(co.y / epsilon)),
+        int(floor(co.z / epsilon)),
+    )
+
+
+def _double_neighbor_keys(key):
+    x, y, z = key
+    for dx in (-1, 0, 1):
+        for dy in (-1, 0, 1):
+            for dz in (-1, 0, 1):
+                yield x + dx, y + dy, z + dz
+
+
+def find_double_vertex_groups(vertices, epsilon):
+    epsilon = max(float(epsilon), MIN_DOUBLE_EPSILON)
+    epsilon_sq = epsilon * epsilon
+    verts = list(vertices)
+    if len(verts) <= 1:
+        return []
+
+    parent = list(range(len(verts)))
+    involved = [False] * len(verts)
+    buckets = {}
+
+    def find(index):
+        while parent[index] != index:
+            parent[index] = parent[parent[index]]
+            index = parent[index]
+        return index
+
+    def union(left, right):
+        left_root = find(left)
+        right_root = find(right)
+        if left_root != right_root:
+            parent[right_root] = left_root
+
+    for index, vert in enumerate(verts):
+        co = vert.co
+        key = _double_bucket_key(co, epsilon)
+        for neighbor_key in _double_neighbor_keys(key):
+            for other_index in buckets.get(neighbor_key, ()):
+                delta = co - verts[other_index].co
+                if delta.length_squared <= epsilon_sq:
+                    involved[index] = True
+                    involved[other_index] = True
+                    union(index, other_index)
+        buckets.setdefault(key, []).append(index)
+
+    groups_by_root = {}
+    for index, vert in enumerate(verts):
+        if involved[index]:
+            groups_by_root.setdefault(find(index), []).append(vert)
+    return [group for group in groups_by_root.values() if len(group) > 1]
 
 
 def _get_mesh_object_state_signature(obj):
@@ -499,18 +558,8 @@ class CheckGeometryMemo:
 
         double_epsilon = max(get_double_epsilon(bpy.context), MIN_DOUBLE_EPSILON) if capture_doubles else None
         pole_threshold = get_pole_threshold(bpy.context) if capture_poles else None
-        buckets = {}
 
         for vert in bm.verts:
-            if capture_doubles:
-                co = vert.co
-                key = (
-                    round(co.x / double_epsilon),
-                    round(co.y / double_epsilon),
-                    round(co.z / double_epsilon),
-                )
-                buckets.setdefault(key, []).append(vert)
-
             if capture_poles or capture_isolated:
                 edge_count = len(vert.link_edges)
                 if capture_poles and edge_count > pole_threshold:
@@ -525,9 +574,7 @@ class CheckGeometryMemo:
         if not capture_doubles:
             return
 
-        for verts in buckets.values():
-            if len(verts) <= 1:
-                continue
+        for verts in find_double_vertex_groups(bm.verts, double_epsilon):
             self.double_vert_count += len(verts)
             if not self.detailed:
                 continue

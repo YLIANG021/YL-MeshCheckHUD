@@ -18,7 +18,8 @@ from .core.config import (
     get_pole_threshold,
     get_tiny_face_area_threshold,
 )
-from .core.geometry import MIN_DOUBLE_EPSILON
+from .core.geometry import MIN_DOUBLE_EPSILON, find_double_vertex_groups
+from .core.overlay import get_edit_mode_active_check_overlay_data
 from .core.results import (
     can_reuse_check_results,
     clear_check_results,
@@ -40,6 +41,18 @@ translate = bpy.app.translations.pgettext_iface
 
 
 CHECK_SELECTION_MODES = {
+    "NGONS": 'FACE',
+    "DOUBLES": 'VERT',
+    "ISOLATED_VERTS": 'VERT',
+    "LONG_TRIS": 'FACE',
+    "TINY_FACES": 'FACE',
+    "TRI_FACES": 'FACE',
+    "POLES": 'VERT',
+    "NON_MANIFOLD": 'EDGE',
+    "MISSING_SHARP": 'EDGE',
+}
+
+CHECK_SELECTION_INDEX_TYPES = {
     "NGONS": 'FACE',
     "DOUBLES": 'VERT',
     "ISOLATED_VERTS": 'VERT',
@@ -113,6 +126,55 @@ def _clear_bmesh_selection(bm):
         vert.select_set(False)
 
 
+def _edit_topology_signature_from_bmesh(bm):
+    return (len(bm.verts), len(bm.edges), len(bm.faces))
+
+
+def _get_cached_check_selection_indices(context, target, bm, check_id):
+    payload = get_edit_mode_active_check_overlay_data(context)
+    if not isinstance(payload, dict):
+        return None
+    if payload.get("_edit_dynamic_object") != getattr(target, "name", ""):
+        return None
+    if tuple(payload.get("_edit_topology_signature", ())) != _edit_topology_signature_from_bmesh(bm):
+        return None
+
+    selection_indices = payload.get("_selection_indices")
+    if not isinstance(selection_indices, dict):
+        return None
+
+    indices = selection_indices.get(check_id)
+    if indices is None:
+        return None
+    return indices
+
+
+def _select_cached_indices_in_bmesh(bm, select_mode, indices):
+    if select_mode == 'VERT':
+        elements = bm.verts
+    elif select_mode == 'EDGE':
+        elements = bm.edges
+    elif select_mode == 'FACE':
+        elements = bm.faces
+    else:
+        return None
+
+    elements.ensure_lookup_table()
+    count = 0
+    element_count = len(elements)
+    for index in indices:
+        if not isinstance(index, int):
+            return None
+        if index < 0 or index >= element_count:
+            return None
+        element = elements[index]
+        if not getattr(element, "is_valid", True):
+            return None
+        element.select_set(True)
+        count += 1
+    return count
+
+
 def _select_face_findings(context, bm, check_id):
     count = 0
     tiny_face_threshold = get_tiny_face_area_threshold(context) if check_id == "TINY_FACES" else None
@@ -150,19 +212,7 @@ def _select_vertex_findings(context, bm, check_id):
     count = 0
     if check_id == "DOUBLES":
         double_epsilon = max(get_double_epsilon(context), MIN_DOUBLE_EPSILON)
-        buckets = {}
-        for vert in bm.verts:
-            co = vert.co
-            key = (
-                round(co.x / double_epsilon),
-                round(co.y / double_epsilon),
-                round(co.z / double_epsilon),
-            )
-            buckets.setdefault(key, []).append(vert)
-
-        for verts in buckets.values():
-            if len(verts) <= 1:
-                continue
+        for verts in find_double_vertex_groups(bm.verts, double_epsilon):
             for vert in verts:
                 vert.select_set(True)
                 count += 1
@@ -500,7 +550,7 @@ class YLOMNIHUD_OT_select_check_findings(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return is_meshcheck_enabled() and getattr(context, "mode", None) in {'OBJECT', 'EDIT_MESH'}
+        return is_meshcheck_enabled() and getattr(context, "mode", None) == 'EDIT_MESH'
 
     def _target_object(self, context):
         view_layer = getattr(context, "view_layer", None)
@@ -518,10 +568,19 @@ class YLOMNIHUD_OT_select_check_findings(bpy.types.Operator):
         return None
 
     def _activate_target_object(self, context, target):
+        view_layer = context.view_layer
+        active_object = getattr(view_layer.objects, "active", None)
+        target_mesh = getattr(target, "data", None)
+        if (
+            getattr(context, "mode", None) == 'EDIT_MESH'
+            and active_object == target
+            and getattr(target_mesh, "is_editmode", False)
+        ):
+            return
+
         if getattr(context, "mode", None) != 'OBJECT':
             bpy.ops.object.mode_set(mode='OBJECT')
 
-        view_layer = context.view_layer
         for obj in view_layer.objects:
             try:
                 if obj.select_get():
@@ -538,6 +597,10 @@ class YLOMNIHUD_OT_select_check_findings(bpy.types.Operator):
         definition = get_check_definition(self.check_id, fallback=None)
         if settings is None or definition is None:
             return {'CANCELLED'}
+        if getattr(settings, "focused_check_id", "") == self.check_id:
+            settings.focused_check_id = ""
+            tag_check_redraw(context)
+            return {'FINISHED'}
         if not getattr(settings, definition["show_prop"], False):
             self.report({'WARNING'}, translate("This check is disabled"))
             return {'CANCELLED'}
@@ -564,16 +627,19 @@ class YLOMNIHUD_OT_select_check_findings(bpy.types.Operator):
             self.report({'WARNING'}, translate("Could not read the target mesh"))
             return {'CANCELLED'}
 
-        bm.verts.ensure_lookup_table()
-        bm.edges.ensure_lookup_table()
-        bm.faces.ensure_lookup_table()
-        bm.verts.index_update()
-        bm.edges.index_update()
-        bm.faces.index_update()
+        cached_indices = _get_cached_check_selection_indices(context, target, bm, self.check_id)
 
         _set_mesh_select_mode(context, select_mode)
         _clear_bmesh_selection(bm)
-        selected_count = _select_check_findings_in_bmesh(context, bm, self.check_id)
+        selected_count = None
+        if cached_indices is not None:
+            selected_count = _select_cached_indices_in_bmesh(
+                bm,
+                CHECK_SELECTION_INDEX_TYPES.get(self.check_id),
+                cached_indices,
+            )
+        if selected_count is None:
+            selected_count = _select_check_findings_in_bmesh(context, bm, self.check_id)
         bm.select_flush_mode()
         bmesh.update_edit_mesh(mesh, loop_triangles=False, destructive=False)
 
@@ -581,6 +647,8 @@ class YLOMNIHUD_OT_select_check_findings(bpy.types.Operator):
             self.report({'WARNING'}, translate("No matching mesh elements found"))
             return {'CANCELLED'}
 
+        settings.focused_check_id = self.check_id
+        tag_check_redraw(context)
         return {'FINISHED'}
 
 

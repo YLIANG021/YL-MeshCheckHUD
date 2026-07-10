@@ -16,6 +16,7 @@ from .geometry import (
     _get_edit_bmesh,
     _safe_triangles,
     _triangle_long_ratio,
+    find_double_vertex_groups,
     get_geometry_memo,
 )
 from .limits import (
@@ -154,6 +155,7 @@ def _build_edit_mode_overlay_payload(context, active_object, visible_ids, bm=Non
     payload = _empty_overlay_payload()
     payload["_edit_dynamic_object"] = active_object.name
     payload["_edit_topology_signature"] = _edit_topology_signature(bm)
+    selection_indices = payload["_selection_indices"]
     matrix_world = active_object.matrix_world
     normal_matrix = matrix_world.to_3x3()
     visible_ids = set(visible_ids)
@@ -167,6 +169,10 @@ def _build_edit_mode_overlay_payload(context, active_object, visible_ids, bm=Non
     capture_isolated = "ISOLATED_VERTS" in visible_ids
     ngon_faces = []
     tri_faces = []
+    ngon_face_indices = []
+    long_tri_face_indices = []
+    tiny_face_indices = []
+    tri_face_indices = []
     if capture_ngons or capture_tri_faces or capture_long_tris or capture_tiny_faces:
         bm.verts.ensure_lookup_table()
         bm.faces.ensure_lookup_table()
@@ -181,31 +187,36 @@ def _build_edit_mode_overlay_payload(context, active_object, visible_ids, bm=Non
         for face in bm.faces:
             face_vert_count = len(face.verts)
 
-            if capture_ngons and face_vert_count > 4 and len(ngon_faces) < MAX_FACE_PRIMITIVES:
-                verts = [tuple(vert.co) for vert in face.verts]
-                ngon_faces.append(
-                    _transform_edit_face_payload_fast(
-                        matrix_world,
-                        normal_matrix,
-                        verts,
-                        tuple(_safe_triangles(verts)),
-                        tuple(face.normal),
+            if capture_ngons and face_vert_count > 4:
+                ngon_face_indices.append(face.index)
+                if len(ngon_faces) < MAX_FACE_PRIMITIVES:
+                    verts = [tuple(vert.co) for vert in face.verts]
+                    ngon_faces.append(
+                        _transform_edit_face_payload_fast(
+                            matrix_world,
+                            normal_matrix,
+                            verts,
+                            tuple(_safe_triangles(verts)),
+                            tuple(face.normal),
+                        )
                     )
-                )
 
-            if capture_tri_faces and face_vert_count == 3 and len(tri_faces) < MAX_FACE_PRIMITIVES:
-                verts = [tuple(vert.co) for vert in face.verts]
-                tri_faces.append(
-                    _transform_edit_face_payload_fast(
-                        matrix_world,
-                        normal_matrix,
-                        verts,
-                        tuple(_safe_triangles(verts)),
-                        tuple(face.normal),
+            if capture_tri_faces and face_vert_count == 3:
+                tri_face_indices.append(face.index)
+                if len(tri_faces) < MAX_FACE_PRIMITIVES:
+                    verts = [tuple(vert.co) for vert in face.verts]
+                    tri_faces.append(
+                        _transform_edit_face_payload_fast(
+                            matrix_world,
+                            normal_matrix,
+                            verts,
+                            tuple(_safe_triangles(verts)),
+                            tuple(face.normal),
+                        )
                     )
-                )
 
             if capture_tiny_faces and face.calc_area() <= tiny_face_threshold:
+                tiny_face_indices.append(face.index)
                 if len(payload["tiny_face_points"]) < MAX_POINT_PRIMITIVES:
                     payload["tiny_face_points"].append(
                         _transform_edit_point_payload_fast(
@@ -226,6 +237,7 @@ def _build_edit_mode_overlay_payload(context, active_object, visible_ids, bm=Non
             if ratio < long_tri_threshold:
                 continue
 
+            long_tri_face_indices.append(face.index)
             if len(payload["long_tri_segments"]) >= MAX_SEGMENT_PRIMITIVES - 2:
                 continue
 
@@ -243,41 +255,43 @@ def _build_edit_mode_overlay_payload(context, active_object, visible_ids, bm=Non
 
     if capture_ngons:
         payload["ngon_faces"] = ngon_faces
+        selection_indices["NGONS"] = ngon_face_indices
     if capture_tri_faces:
         payload["tri_faces"] = tri_faces
+        selection_indices["TRI_FACES"] = tri_face_indices
+    if capture_long_tris:
+        selection_indices["LONG_TRIS"] = long_tri_face_indices
+    if capture_tiny_faces:
+        selection_indices["TINY_FACES"] = tiny_face_indices
 
     if capture_doubles or capture_long_tris or capture_tiny_faces or capture_poles or capture_isolated:
         double_epsilon = max(get_double_epsilon(context), MIN_DOUBLE_EPSILON) if capture_doubles else None
         pole_threshold = get_pole_threshold(context) if capture_poles else None
-        buckets = {}
-        double_indices = []
+        double_verts = []
         pole_indices = []
         isolated_indices = []
+        double_vert_indices = []
+        pole_vert_indices = []
+        isolated_vert_indices = []
 
         if capture_doubles or capture_poles or capture_isolated:
             bm.verts.ensure_lookup_table()
             bm.verts.index_update()
 
         for vert in bm.verts:
-            if capture_doubles:
-                co = vert.co
-                key = (
-                    round(co.x / double_epsilon),
-                    round(co.y / double_epsilon),
-                    round(co.z / double_epsilon),
-                )
-                buckets.setdefault(key, []).append(vert)
-
             if capture_poles or capture_isolated:
                 edge_count = len(vert.link_edges)
                 if capture_poles and edge_count > pole_threshold:
+                    pole_vert_indices.append(vert.index)
                     if len(pole_indices) < MAX_POINT_PRIMITIVES:
                         pole_indices.append(vert.index)
                 if capture_isolated and edge_count == 0:
+                    isolated_vert_indices.append(vert.index)
                     if len(isolated_indices) < MAX_POINT_PRIMITIVES:
                         isolated_indices.append(vert.index)
 
         if capture_poles:
+            selection_indices["POLES"] = pole_vert_indices
             payload["pole_points"] = [
                 _transform_edit_point_payload_fast(
                     matrix_world,
@@ -288,6 +302,7 @@ def _build_edit_mode_overlay_payload(context, active_object, visible_ids, bm=Non
                 for index in pole_indices
             ]
         if capture_isolated:
+            selection_indices["ISOLATED_VERTS"] = isolated_vert_indices
             payload["isolated_points"] = [
                 _transform_edit_point_payload_fast(
                     matrix_world,
@@ -299,20 +314,20 @@ def _build_edit_mode_overlay_payload(context, active_object, visible_ids, bm=Non
             ]
 
         if capture_doubles:
-            for verts in buckets.values():
-                if len(verts) <= 1:
-                    continue
+            for verts in find_double_vertex_groups(bm.verts, double_epsilon):
                 for vert in verts:
-                    if len(double_indices) < MAX_POINT_PRIMITIVES:
-                        double_indices.append(vert.index)
+                    double_vert_indices.append(vert.index)
+                    if len(double_verts) < MAX_POINT_PRIMITIVES:
+                        double_verts.append(vert)
+            selection_indices["DOUBLES"] = double_vert_indices
             payload["double_points"] = [
                 _transform_edit_point_payload_fast(
                     matrix_world,
                     normal_matrix,
-                    tuple(bm.verts[index].co),
-                    tuple(bm.verts[index].normal),
+                    tuple(vert.co),
+                    tuple(vert.normal),
                 )
-                for index in double_indices
+                for vert in double_verts
             ]
 
     capture_non_manifold = "NON_MANIFOLD" in visible_ids
@@ -321,6 +336,8 @@ def _build_edit_mode_overlay_payload(context, active_object, visible_ids, bm=Non
         threshold = get_missing_sharp_angle_radians(context) if capture_missing_sharp else None
         skip_marked = get_missing_sharp_skip_marked(context) if capture_missing_sharp else None
         non_manifold_edge_indices = []
+        non_manifold_draw_edge_indices = []
+        missing_sharp_edge_indices = []
 
         if capture_non_manifold or capture_missing_sharp:
             bm.edges.ensure_lookup_table()
@@ -332,12 +349,12 @@ def _build_edit_mode_overlay_payload(context, active_object, visible_ids, bm=Non
             is_manifold = edge.is_manifold
 
             if capture_non_manifold and not is_manifold:
-                if len(non_manifold_edge_indices) < MAX_SEGMENT_PRIMITIVES:
-                    non_manifold_edge_indices.append(edge.index)
+                non_manifold_edge_indices.append(edge.index)
+                if len(non_manifold_draw_edge_indices) < MAX_SEGMENT_PRIMITIVES:
+                    non_manifold_draw_edge_indices.append(edge.index)
 
             if (
                 not capture_missing_sharp
-                or len(payload["missing_sharp_segments"]) >= MAX_SEGMENT_PRIMITIVES
                 or not is_manifold
                 or len(edge.link_faces) != 2
             ):
@@ -353,15 +370,20 @@ def _build_edit_mode_overlay_payload(context, active_object, visible_ids, bm=Non
                     angle = 0.0
             if abs(angle) <= threshold:
                 continue
-            payload["missing_sharp_segments"].append(
-                _transform_edit_edge_payload_fast(matrix_world, normal_matrix, edge)
-            )
+            missing_sharp_edge_indices.append(edge.index)
+            if len(payload["missing_sharp_segments"]) < MAX_SEGMENT_PRIMITIVES:
+                payload["missing_sharp_segments"].append(
+                    _transform_edit_edge_payload_fast(matrix_world, normal_matrix, edge)
+                )
 
         if capture_non_manifold:
+            selection_indices["NON_MANIFOLD"] = non_manifold_edge_indices
             payload["non_manifold_segments"] = [
                 _transform_edit_edge_payload_fast(matrix_world, normal_matrix, bm.edges[index])
-                for index in non_manifold_edge_indices
+                for index in non_manifold_draw_edge_indices
             ]
+        if capture_missing_sharp:
+            selection_indices["MISSING_SHARP"] = missing_sharp_edge_indices
 
     return payload
 
@@ -437,4 +459,6 @@ def get_edit_mode_active_check_overlay_data(context):
     ):
         return CHECK_CACHE["edit_data"]
 
-    return None
+    payload = _build_edit_mode_overlay_payload(context, active_object, visible_ids)
+    _store_edit_check_overlay_cache(active_object.name, matrix_signature, prefs_signature, payload)
+    return payload

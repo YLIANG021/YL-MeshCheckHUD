@@ -120,6 +120,7 @@ def _empty_overlay_payload():
         "isolated_points": [],
         "non_manifold_segments": [],
         "missing_sharp_segments": [],
+        "_selection_indices": {},
     }
 
 

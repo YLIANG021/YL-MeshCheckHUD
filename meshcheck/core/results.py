@@ -742,6 +742,7 @@ def clear_check_results(context):
     try:
         settings.check_results.clear()
         settings.active_check_index = 0
+        settings.focused_check_id = ""
         invalidate_check_cache()
     finally:
         if CHECK_LIST_SYNC_KEY in scene:
@@ -892,6 +893,9 @@ def run_check(context):
         }
         previous_states = _check_result_states(scene)
         dirty_object_names = consume_runtime_dirty_objects("check")
+        if bool(scene.get(CHECK_SCENE_DIRTY_KEY)) and not dirty_object_names:
+            previous_states = {}
+            invalidate_geometry_memos()
         results, result_states = _build_check_results_incremental(
             context,
             depsgraph,

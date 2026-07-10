@@ -265,6 +265,12 @@ def _draw_faces(faces, color, offset=0.0, object_name="", payload_token=0, cache
 
 def _draw_overlay_for_settings(context, data):
     definitions = get_visible_check_definitions(context)
+    settings = getattr(getattr(context, "scene", None), "yl_omnihud_meshcheck", None)
+    focused_check_id = (
+        getattr(settings, "focused_check_id", "")
+        if settings is not None and getattr(context, "mode", "") == 'EDIT_MESH'
+        else ""
+    )
     prefs = get_prefs()
     if prefs is None:
         return
@@ -277,7 +283,11 @@ def _draw_overlay_for_settings(context, data):
     point_size = _get_dynamic_point_size(context, object_name)
 
     for definition in definitions:
+        if focused_check_id and definition["id"] != focused_check_id:
+            continue
         color = tuple(getattr(prefs, definition["pref_color_prop"]))
+        if focused_check_id:
+            color = (*color[:3], 0.1)
         offset = getattr(prefs, definition["pref_offset_prop"])
         payload_key = definition["payload_key"]
         payload = data.get(payload_key)

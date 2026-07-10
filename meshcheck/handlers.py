@@ -36,7 +36,7 @@ from .core.config import (
     get_tiny_face_area_threshold,
     get_visible_check_ids,
 )
-from .core.geometry import MIN_DOUBLE_EPSILON, _triangle_long_ratio
+from .core.geometry import MIN_DOUBLE_EPSILON, _triangle_long_ratio, find_double_vertex_groups
 from ..feature_flags import is_heatmap_enabled, is_meshcheck_enabled
 from ..overlay.core import get_prefs
 
@@ -110,6 +110,91 @@ def _get_selected_mesh_signature(context):
     active_object = getattr(view_layer.objects, "active", None) if view_layer is not None else None
     active_name = active_object.name if active_object is not None and getattr(active_object, "type", None) == 'MESH' else ""
     return "|".join((context.mode, active_name, *selected_meshes))
+
+
+def _safe_object_visible_get(obj):
+    try:
+        return bool(obj.visible_get())
+    except Exception:
+        return False
+
+
+def _get_check_object_list_scope_signature(context, settings):
+    if context is None or settings is None:
+        return ""
+
+    view_layer = getattr(context, "view_layer", None)
+    if view_layer is None:
+        return ""
+
+    active_object = getattr(view_layer.objects, "active", None)
+    active_name = (
+        active_object.name
+        if active_object is not None and getattr(active_object, "type", None) == 'MESH'
+        else ""
+    )
+    selected_names = sorted(
+        obj.name
+        for obj in getattr(context, "selected_objects", ())
+        if getattr(obj, "type", None) == 'MESH' and getattr(obj, "data", None) is not None
+    )
+    object_entries = []
+    for obj in getattr(view_layer, "objects", ()):
+        if getattr(obj, "type", None) != 'MESH' or getattr(obj, "data", None) is None:
+            continue
+        object_entries.append(
+            (
+                obj.name,
+                int(_safe_object_visible_get(obj)),
+                int(bool(getattr(obj, "hide_select", False))),
+            )
+        )
+    object_entries.sort(key=lambda item: item[0])
+    return repr(
+        (
+            getattr(settings, "scope", ""),
+            active_name,
+            tuple(selected_names),
+            tuple(object_entries),
+        )
+    )
+
+
+def _should_track_check_object_list_scope(context, settings):
+    return (
+        context is not None
+        and getattr(context, "mode", "") == 'OBJECT'
+        and settings is not None
+        and settings.mode == 'CHECK'
+        and settings.show_overlay
+        and getattr(settings, "check_use_object_list", False)
+    )
+
+
+def _has_check_object_list_scope_changed(context, settings):
+    scene = getattr(context, "scene", None) if context is not None else None
+    if scene is None:
+        return False
+
+    if not _should_track_check_object_list_scope(context, settings):
+        if AUTO_REFRESH_SELECTION_KEY in scene:
+            del scene[AUTO_REFRESH_SELECTION_KEY]
+        return False
+
+    signature = _get_check_object_list_scope_signature(context, settings)
+    previous = scene.get(AUTO_REFRESH_SELECTION_KEY, "")
+    scene[AUTO_REFRESH_SELECTION_KEY] = signature
+    return bool(signature and signature != previous)
+
+
+def _invalidate_unknown_mesh_geometry_change(context):
+    invalidate_geometry_memos()
+    RUNTIME_CACHE["check_result_states"].clear()
+    RUNTIME_CACHE["dirty_check_objects"].clear()
+    RUNTIME_CACHE["preview_result_states"].clear()
+    RUNTIME_CACHE["dirty_preview_objects"].clear()
+    invalidate_check_cache(context)
+    invalidate_preview_cache(context)
 
 
 def _get_active_check_signature(context):
@@ -361,31 +446,20 @@ def _get_active_edit_problem_geometry_signature(bm, visible_ids):
 
     if capture_doubles:
         double_epsilon = max(get_double_epsilon(bpy.context), MIN_DOUBLE_EPSILON)
-        buckets = {}
         try:
             bm.verts.ensure_lookup_table()
             bm.verts.index_update()
         except (AttributeError, ReferenceError, RuntimeError):
             pass
 
-        for vert in bm.verts:
-            co = vert.co
-            key = (
-                round(co.x / double_epsilon),
-                round(co.y / double_epsilon),
-                round(co.z / double_epsilon),
-            )
-            buckets.setdefault(key, []).append(getattr(vert, "index", 0))
-
-        for key, indices in buckets.items():
-            if len(indices) <= 1:
-                continue
-            double_vert_count += len(indices)
-            double_hash = _mix_edit_int_hash(double_hash, key[0])
-            double_hash = _mix_edit_int_hash(double_hash, key[1])
-            double_hash = _mix_edit_int_hash(double_hash, key[2])
-            for index in indices[:8]:
-                double_hash = _mix_edit_int_hash(double_hash, index)
+        for verts in find_double_vertex_groups(bm.verts, double_epsilon):
+            double_vert_count += len(verts)
+            for vert in verts[:8]:
+                double_hash = _mix_edit_int_hash(double_hash, getattr(vert, "index", 0))
+                coord_signature = _quantized_edit_coord_signature(vert.co)
+                double_hash = _mix_edit_int_hash(double_hash, coord_signature[0])
+                double_hash = _mix_edit_int_hash(double_hash, coord_signature[1])
+                double_hash = _mix_edit_int_hash(double_hash, coord_signature[2])
 
     return (
         ("long_tris", long_tri_count, long_tri_hash),
@@ -619,6 +693,7 @@ def _process_object_mode_depsgraph_update(
     changed_object_names,
     edit_to_object,
     force_check_scene_dirty,
+    object_list_scope_changed=False,
 ):
     scene = getattr(context, "scene", None)
     if scene is None:
@@ -628,12 +703,21 @@ def _process_object_mode_depsgraph_update(
     current_mode = getattr(context, "mode", "")
     if force_check_scene_dirty:
         scene[CHECK_SCENE_DIRTY_KEY] = True
+        _invalidate_unknown_mesh_geometry_change(context)
 
     if not _refresh_object_mode_active_check_if_needed(context):
         sync_results_to_active_object(context)
 
+    object_list_geometry_changed = bool(
+        (changed_object_names or force_check_scene_dirty)
+        and current_mode == 'OBJECT'
+        and settings is not None
+        and settings.mode == 'CHECK'
+        and settings.show_overlay
+        and getattr(settings, "check_use_object_list", False)
+    )
     if (
-        edit_to_object
+        (edit_to_object or object_list_scope_changed or object_list_geometry_changed)
         and current_mode == 'OBJECT'
         and settings is not None
         and settings.mode == 'CHECK'
@@ -646,7 +730,10 @@ def _process_object_mode_depsgraph_update(
         invalidate_check_cache(context, edit_cache=False)
         invalidate_preview_cache(context)
 
-    scene[AUTO_REFRESH_SELECTION_KEY] = _get_selected_mesh_signature(context)
+    if _should_track_check_object_list_scope(context, settings):
+        scene[AUTO_REFRESH_SELECTION_KEY] = _get_check_object_list_scope_signature(context, settings)
+    else:
+        scene[AUTO_REFRESH_SELECTION_KEY] = _get_selected_mesh_signature(context)
     current_object, _active_object = _get_active_mesh_name(context)
     scene[ACTIVE_CHECK_OBJECT_KEY] = current_object
     scene[ACTIVE_CHECK_SIGNATURE_KEY] = _get_active_check_signature(context)
@@ -843,6 +930,10 @@ def on_depsgraph_update(scene=None, depsgraph=None):
     force_check_scene_dirty = False
     changed_object_names = set()
     has_mesh_geometry_update = _depsgraph_has_mesh_geometry_update(depsgraph)
+    object_list_scope_changed = _has_check_object_list_scope_changed(context, settings)
+
+    if current_mode != 'EDIT_MESH' and settings is not None and getattr(settings, "focused_check_id", ""):
+        settings.focused_check_id = ""
 
     if object_to_edit:
         refresh_edit_mode_active_check_overlay(context)
@@ -872,7 +963,7 @@ def on_depsgraph_update(scene=None, depsgraph=None):
         _refresh_edit_overlay_from_depsgraph(context, changed_object_names)
         return
 
-    if not (has_mesh_geometry_update or edit_to_object or force_check_scene_dirty):
+    if not (has_mesh_geometry_update or edit_to_object or force_check_scene_dirty or object_list_scope_changed):
         if not _refresh_object_mode_active_check_if_needed(context):
             sync_results_to_active_object(context)
         sync_depsgraph_handler_state(context)
@@ -883,6 +974,7 @@ def on_depsgraph_update(scene=None, depsgraph=None):
         changed_object_names,
         edit_to_object=edit_to_object,
         force_check_scene_dirty=force_check_scene_dirty,
+        object_list_scope_changed=object_list_scope_changed,
     )
     sync_depsgraph_handler_state(context)
 

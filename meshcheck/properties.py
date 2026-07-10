@@ -190,8 +190,12 @@ def _update_scope(self, context):
     if mode is None:
         if context is not None:
             clear_heatmap(context)
+        if self.focused_check_id:
+            self.focused_check_id = ""
         return
     if self.mode != mode:
+        if self.focused_check_id:
+            self.focused_check_id = ""
         self.mode = mode
         return
     try:
@@ -222,6 +226,8 @@ def _update_scope(self, context):
 def _update_overlay_visibility(self, context):
     if _is_syncing(context):
         return
+    if not self.show_overlay and self.focused_check_id:
+        self.focused_check_id = ""
     invalidate_preview_cache(context)
     tag_check_redraw(context)
     _sync_meshcheck_depsgraph_handler(context)
@@ -234,6 +240,8 @@ def _update_mode(self, context):
     if mode is None:
         if context is not None:
             clear_heatmap(context)
+        if self.focused_check_id:
+            self.focused_check_id = ""
         if self.show_overlay:
             self.show_overlay = False
         invalidate_preview_cache(context)
@@ -241,6 +249,8 @@ def _update_mode(self, context):
         _sync_meshcheck_depsgraph_handler(context)
         return
     if self.mode != mode:
+        if self.focused_check_id:
+            self.focused_check_id = ""
         self.mode = mode
         return
     if context is None:
@@ -351,6 +361,11 @@ def _update_active_check(self, context):
     tag_check_redraw(context)
 
 
+def _update_focused_check(self, context):
+    del self
+    tag_check_redraw(context)
+
+
 def _refresh_check_results_if_needed(settings, context):
     if not is_meshcheck_enabled():
         return
@@ -413,6 +428,8 @@ def _update_check_visibility(self, context):
         for definition in CHECK_DEFINITIONS
         if getattr(self, definition["show_prop"], False)
     }
+    if self.focused_check_id and self.focused_check_id not in current_enabled_ids:
+        self.focused_check_id = ""
     skip_batched_refresh = self.get("_skip_restore_state_update", False)
     if not skip_batched_refresh:
         self.check_visibility_restore_state = ""
@@ -587,6 +604,12 @@ class YLOMNIHUD_MeshCheckSettings(bpy.types.PropertyGroup):
     show_missing_sharp: BoolProperty(name="Sharp", default=False, update=_update_check_visibility)
     show_all_checks: BoolProperty(name="All Checks", get=_get_show_all_checks, set=_set_show_all_checks)
     check_visibility_restore_state: StringProperty(default="", options={'HIDDEN', 'SKIP_SAVE'})
+    focused_check_id: StringProperty(
+        name="Focused Check",
+        default="",
+        update=_update_focused_check,
+        options={'HIDDEN', 'SKIP_SAVE'},
+    )
     show_advanced: BoolProperty(name="Advanced", default=False)
     show_ngons_column: BoolProperty(name="Ngons", default=True, update=_update_check_display_visibility)
     show_doubles_column: BoolProperty(name="Doubles", default=True, update=_update_check_display_visibility)

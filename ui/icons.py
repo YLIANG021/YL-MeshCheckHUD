@@ -13,6 +13,7 @@ CHECK_ICON_FILES = {
     "POLES": "check_06.png",
     "NON_MANIFOLD": "check_07.png",
     "MISSING_SHARP": "check_08.png",
+    "GRAY": "check_gray.png",
     "OFF": "check_off.png",
 }
 
@@ -26,6 +27,7 @@ ICON_FALLBACKS = {
     "POLES": "BLANK1",
     "NON_MANIFOLD": "BLANK1",
     "MISSING_SHARP": "BLANK1",
+    "GRAY": "BLANK1",
     "OFF": "MATPLANE",
 }
 
@@ -54,14 +56,16 @@ def unregister():
         _icon_collection = None
 
 
-def get_check_icon_value(check_id, enabled=True):
-    key = check_id if enabled else "OFF"
+def get_check_icon_value(check_id, enabled=True, dimmed=False):
+    key = "GRAY" if dimmed else check_id if enabled else "OFF"
     if _icon_collection is None:
         return 0
     preview = _icon_collection.get(key)
     return preview.icon_id if preview is not None else 0
 
 
-def get_check_icon_fallback(check_id, enabled=True):
+def get_check_icon_fallback(check_id, enabled=True, dimmed=False):
     del check_id
+    if dimmed:
+        return ICON_FALLBACKS["GRAY"]
     return "BLANK1" if enabled else ICON_FALLBACKS["OFF"]
