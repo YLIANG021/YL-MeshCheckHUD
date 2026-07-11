@@ -14,8 +14,6 @@ from . import (
     vi_VN,
     zh_CN,
     zh_TW,
-    zh_hans,
-    zh_hant,
 )
 
 
@@ -44,10 +42,10 @@ TRANSLATIONS = {
     "vi_VN": vi_VN.TRANSLATIONS,
     "zh_CN": zh_CN.TRANSLATIONS,
     "zh_TW": zh_TW.TRANSLATIONS,
-    "zh_HANS": zh_hans.TRANSLATIONS,
-    "zh_HANT": zh_hant.TRANSLATIONS,
-    "zh_hans": zh_hans.TRANSLATIONS,
-    "zh_hant": zh_hant.TRANSLATIONS,
+    "zh_HANS": zh_CN.TRANSLATIONS,
+    "zh_HANT": zh_TW.TRANSLATIONS,
+    "zh_hans": zh_CN.TRANSLATIONS,
+    "zh_hant": zh_TW.TRANSLATIONS,
 }
 
 

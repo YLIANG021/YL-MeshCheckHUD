@@ -7,7 +7,13 @@ from ..feature_flags import (
     get_enabled_analysis_modes,
     is_meshcheck_enabled,
 )
-from ..heatmap.logic import apply_heatmap, clear_heatmap, is_heatmap_active, set_preview_owner
+from ..heatmap.logic import (
+    apply_heatmap,
+    clear_heatmap,
+    has_saved_heatmap_state,
+    is_heatmap_active,
+    set_preview_owner,
+)
 from .definitions import CHECK_DEFINITIONS, get_check_definition
 from .core.config import (
     get_double_epsilon,
@@ -371,6 +377,13 @@ class YLOMNIHUD_OT_preview_meshcheck(bpy.types.Operator):
 
     mode_override: bpy.props.StringProperty(default="")
 
+    @classmethod
+    def poll(cls, context):
+        if context is None or getattr(context, "mode", None) not in {'OBJECT', 'EDIT_MESH'}:
+            return False
+        settings = getattr(getattr(context, "scene", None), "yl_omnihud_meshcheck", None)
+        return settings is not None and get_effective_analysis_mode(settings) is not None
+
     def execute(self, context):
         settings = context.scene.yl_omnihud_meshcheck
         enabled_modes = get_enabled_analysis_modes()
@@ -380,6 +393,9 @@ class YLOMNIHUD_OT_preview_meshcheck(bpy.types.Operator):
             return {'CANCELLED'}
         if settings.mode != mode:
             settings.mode = mode
+
+        if not is_heatmap_active(context) and has_saved_heatmap_state(context.scene):
+            clear_heatmap(context)
 
         scope = settings.scope
 
@@ -400,7 +416,7 @@ class YLOMNIHUD_OT_preview_meshcheck(bpy.types.Operator):
             heatmap_settings = getattr(context.scene, "yl_omnihud_heatmap", None)
             if heatmap_settings is not None:
                 heatmap_settings.scope = scope
-            checked_count, ranked_count = run_preview(context)
+            run_preview(context)
             set_preview_owner(context)
             count = apply_heatmap(context, scope=scope, precomputed_values=get_preview_tris_values(context))
             if count == 0:
@@ -443,7 +459,7 @@ class YLOMNIHUD_OT_preview_meshcheck(bpy.types.Operator):
             return {'FINISHED'}
 
         if not getattr(settings, "check_use_object_list", False):
-            checked_count, problem_count = refresh_meshcheck_results(context)
+            checked_count, _ = refresh_meshcheck_results(context)
             if checked_count <= 0:
                 settings.show_overlay = False
                 self.report({'WARNING'}, translate("No mesh objects found in the current scope"))
@@ -457,7 +473,7 @@ class YLOMNIHUD_OT_preview_meshcheck(bpy.types.Operator):
             _sync_meshcheck_depsgraph_handler(context)
             return {'FINISHED'}
 
-        checked_count, problem_count = refresh_meshcheck_results(context)
+        checked_count, _ = refresh_meshcheck_results(context)
         if checked_count <= 0:
             settings.show_overlay = False
             self.report({'WARNING'}, translate("No mesh objects found in the current scope"))
@@ -524,6 +540,13 @@ class YLOMNIHUD_OT_refresh_meshcheck_results(bpy.types.Operator):
     bl_description = "Rebuild the current preview or check results"
     bl_options = {'INTERNAL'}
 
+    @classmethod
+    def poll(cls, context):
+        if context is None or getattr(context, "mode", None) not in {'OBJECT', 'EDIT_MESH'}:
+            return False
+        settings = getattr(getattr(context, "scene", None), "yl_omnihud_meshcheck", None)
+        return settings is not None and get_effective_analysis_mode(settings) is not None
+
     def execute(self, context):
         settings = getattr(getattr(context, "scene", None), "yl_omnihud_meshcheck", None)
         if settings is None:
@@ -532,7 +555,7 @@ class YLOMNIHUD_OT_refresh_meshcheck_results(bpy.types.Operator):
             self.report({'WARNING'}, translate("Heatmap and Check modes are disabled in Preferences"))
             return {'CANCELLED'}
 
-        checked_count, result_count = refresh_meshcheck_results(context)
+        checked_count, _ = refresh_meshcheck_results(context)
         if checked_count <= 0:
             self.report({'WARNING'}, translate("No mesh objects found in the current scope"))
             return {'CANCELLED'}
@@ -550,7 +573,7 @@ class YLOMNIHUD_OT_select_check_findings(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return is_meshcheck_enabled() and getattr(context, "mode", None) == 'EDIT_MESH'
+        return is_meshcheck_enabled() and getattr(context, "mode", None) in {'OBJECT', 'EDIT_MESH'}
 
     def _target_object(self, context):
         view_layer = getattr(context, "view_layer", None)
@@ -597,7 +620,7 @@ class YLOMNIHUD_OT_select_check_findings(bpy.types.Operator):
         definition = get_check_definition(self.check_id, fallback=None)
         if settings is None or definition is None:
             return {'CANCELLED'}
-        if getattr(settings, "focused_check_id", "") == self.check_id:
+        if getattr(context, "mode", None) == 'EDIT_MESH' and getattr(settings, "focused_check_id", "") == self.check_id:
             settings.focused_check_id = ""
             tag_check_redraw(context)
             return {'FINISHED'}
@@ -657,6 +680,18 @@ class YLOMNIHUD_OT_toggle_all_check_visibility(bpy.types.Operator):
     bl_label = "Toggle All Check Visibility"
     bl_description = "Enable or disable all check overlays"
     bl_options = {'INTERNAL'}
+
+    @classmethod
+    def poll(cls, context):
+        if context is None or getattr(context, "mode", None) not in {'OBJECT', 'EDIT_MESH'}:
+            return False
+        settings = getattr(getattr(context, "scene", None), "yl_omnihud_meshcheck", None)
+        return bool(
+            settings is not None
+            and is_meshcheck_enabled()
+            and settings.mode == 'CHECK'
+            and settings.show_overlay
+        )
 
     def execute(self, context):
         settings = getattr(context.scene, "yl_omnihud_meshcheck", None)

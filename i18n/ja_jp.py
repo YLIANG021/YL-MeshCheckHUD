@@ -176,4 +176,9 @@ TRANSLATIONS = {
     ("*", 'Faces at or below this area are classified as dust faces'): 'この面積以下の面は極小面として分類されます',
     ("*", 'Degenerate triangle epsilon used by needle detection'): '細長三角形の検出に使用する退化三角形イプシロン',
     ("*", 'No Findings'): '問題なし',
+    ("*", 'This check is disabled'): 'このチェックは無効です',
+    ("*", 'No mesh object found'): 'メッシュオブジェクトが見つかりません',
+    ("*", 'Could not enter Edit Mode for the target object'): '対象オブジェクトの編集モードに切り替えられませんでした',
+    ("*", 'Could not read the target mesh'): '対象メッシュを読み取れませんでした',
+    ("*", 'No matching mesh elements found'): '一致するメッシュ要素が見つかりません',
 }

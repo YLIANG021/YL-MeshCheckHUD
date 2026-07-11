@@ -23,8 +23,6 @@ from .limits import (
     MAX_POINT_PRIMITIVES,
     MAX_SEGMENT_PRIMITIVES,
 )
-
-
 OBJECT_MEMOS = {}
 MIN_DOUBLE_EPSILON = 1e-9
 
@@ -150,6 +148,35 @@ def find_double_vertex_groups(vertices, epsilon):
         if involved[index]:
             groups_by_root.setdefault(find(index), []).append(vert)
     return [group for group in groups_by_root.values() if len(group) > 1]
+
+
+def find_double_vertices(bm, vertices, epsilon):
+    epsilon = max(float(epsilon), MIN_DOUBLE_EPSILON)
+    verts = list(vertices)
+    if len(verts) <= 1:
+        return []
+
+    try:
+        targetmap = bmesh.ops.find_doubles(
+            bm,
+            verts=verts,
+            dist=epsilon,
+        ).get("targetmap", {})
+    except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError):
+        targetmap = None
+
+    if targetmap is None:
+        involved = set()
+        for group in find_double_vertex_groups(verts, epsilon):
+            involved.update(group)
+        return [vert for vert in verts if vert in involved]
+
+    if not targetmap:
+        return []
+
+    involved = set(targetmap.keys())
+    involved.update(targetmap.values())
+    return [vert for vert in verts if vert in involved]
 
 
 def _get_mesh_object_state_signature(obj):
@@ -285,15 +312,33 @@ def _triangle_segment_payloads(a, b, c, normal):
     )
 
 
-def _get_edit_mesh_quick_signature(obj):
-    bm = _get_edit_bmesh(obj)
-    if bm is None:
-        return ()
-    return (
-        len(bm.verts),
-        len(bm.edges),
-        len(bm.faces),
+def _is_long_triangle(a, b, c, ratio_threshold, zero_face_epsilon):
+    ab = b - a
+    ac = c - a
+    longest_edge_sq = max(
+        ab.length_squared,
+        (c - b).length_squared,
+        (a - c).length_squared,
     )
+    area2_sq = ab.cross(ac).length_squared
+
+    if zero_face_epsilon > 0.0:
+        zero_sq = zero_face_epsilon * zero_face_epsilon
+        if area2_sq <= zero_sq:
+            return True
+        denominator_sq = max(longest_edge_sq, zero_sq)
+        if area2_sq <= zero_sq * denominator_sq:
+            return True
+    else:
+        if area2_sq <= 0.0:
+            return True
+        denominator_sq = max(longest_edge_sq, 1e-60)
+
+    if ratio_threshold <= 0.0:
+        return True
+
+    threshold_sq = ratio_threshold * ratio_threshold
+    return longest_edge_sq * denominator_sq >= threshold_sq * area2_sq
 
 
 def _triangle_long_ratio(a, b, c, zero_face_epsilon):
@@ -534,8 +579,7 @@ class CheckGeometryMemo:
             a = face.verts[0].co
             b = face.verts[1].co
             c = face.verts[2].co
-            ratio = _triangle_long_ratio(a, b, c, zero_face_epsilon)
-            if ratio < long_tri_threshold:
+            if not _is_long_triangle(a, b, c, long_tri_threshold, zero_face_epsilon):
                 continue
 
             self.long_tri_count += 1
@@ -574,11 +618,10 @@ class CheckGeometryMemo:
         if not capture_doubles:
             return
 
-        for verts in find_double_vertex_groups(bm.verts, double_epsilon):
-            self.double_vert_count += len(verts)
-            if not self.detailed:
-                continue
-            for vert in verts:
+        double_verts = find_double_vertices(bm, bm.verts, double_epsilon)
+        self.double_vert_count += len(double_verts)
+        if self.detailed:
+            for vert in double_verts:
                 if len(self.double_points) < MAX_POINT_PRIMITIVES:
                     self.double_points.append(_point_payload(vert.co, vert.normal))
 

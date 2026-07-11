@@ -58,6 +58,7 @@ DEPSGRAPH_SCAN_STATE = {
     "last_scan_time": 0.0,
 }
 SAVE_RUNTIME_STATE_SNAPSHOT = {}
+SAVE_SETTINGS_STATE_SNAPSHOT = {}
 SCENE_RUNTIME_KEYS = (
     ACTIVE_OBJECT_SYNC_KEY,
     AUTO_REFRESH_SELECTION_KEY,
@@ -72,6 +73,15 @@ SCENE_RUNTIME_KEYS = (
     RUNNING_CHECK_KEY,
     RUNNING_PREVIEW_KEY,
     PREVIOUS_CONTEXT_MODE_KEY,
+)
+
+SAVE_SETTINGS_KEYS = (
+    "mode",
+    "scope",
+    "show_overlay",
+    "check_use_xray",
+    "check_use_object_list",
+    "focused_check_id",
 )
 
 
@@ -866,6 +876,7 @@ def on_exit_pre(dummy=None):
 def on_save_pre(dummy=None):
     del dummy
     SAVE_RUNTIME_STATE_SNAPSHOT.clear()
+    SAVE_SETTINGS_STATE_SNAPSHOT.clear()
 
     for scene in bpy.data.scenes:
         pointer = _scene_pointer(scene)
@@ -880,6 +891,29 @@ def on_save_pre(dummy=None):
             SAVE_RUNTIME_STATE_SNAPSHOT[pointer] = snapshot
             _clear_scene_runtime_keys(scene)
 
+        settings = getattr(scene, "yl_omnihud_meshcheck", None)
+        if settings is None:
+            continue
+
+        SAVE_SETTINGS_STATE_SNAPSHOT[pointer] = {
+            key: getattr(settings, key)
+            for key in SAVE_SETTINGS_KEYS
+        }
+        scene[PREVIEW_LIST_SYNC_KEY] = True
+        scene[CHECK_LIST_SYNC_KEY] = True
+        try:
+            settings.mode = 'PREVIEW'
+            settings.scope = 'VISIBLE'
+            settings.show_overlay = False
+            settings.check_use_xray = False
+            settings.check_use_object_list = False
+            settings.focused_check_id = ""
+        finally:
+            if PREVIEW_LIST_SYNC_KEY in scene:
+                del scene[PREVIEW_LIST_SYNC_KEY]
+            if CHECK_LIST_SYNC_KEY in scene:
+                del scene[CHECK_LIST_SYNC_KEY]
+
 
 @bpy.app.handlers.persistent
 def on_save_post(dummy=None):
@@ -888,10 +922,26 @@ def on_save_post(dummy=None):
         pointer = _scene_pointer(scene)
         snapshot = SAVE_RUNTIME_STATE_SNAPSHOT.get(pointer)
         if not snapshot:
-            continue
+            snapshot = {}
         for key, value in snapshot.items():
             scene[key] = value
+
+        settings = getattr(scene, "yl_omnihud_meshcheck", None)
+        settings_snapshot = SAVE_SETTINGS_STATE_SNAPSHOT.get(pointer)
+        if settings is None or not settings_snapshot:
+            continue
+        scene[PREVIEW_LIST_SYNC_KEY] = True
+        scene[CHECK_LIST_SYNC_KEY] = True
+        try:
+            for key, value in settings_snapshot.items():
+                setattr(settings, key, value)
+        finally:
+            if PREVIEW_LIST_SYNC_KEY in scene:
+                del scene[PREVIEW_LIST_SYNC_KEY]
+            if CHECK_LIST_SYNC_KEY in scene:
+                del scene[CHECK_LIST_SYNC_KEY]
     SAVE_RUNTIME_STATE_SNAPSHOT.clear()
+    SAVE_SETTINGS_STATE_SNAPSHOT.clear()
 
 
 @bpy.app.handlers.persistent
@@ -1016,6 +1066,7 @@ def unregister_handlers():
     if on_save_post in bpy.app.handlers.save_post:
         bpy.app.handlers.save_post.remove(on_save_post)
     SAVE_RUNTIME_STATE_SNAPSHOT.clear()
+    SAVE_SETTINGS_STATE_SNAPSHOT.clear()
 
     unregister_depsgraph_handler()
     EDIT_SHAPE_SIGNATURE_CACHE.clear()

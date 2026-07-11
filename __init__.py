@@ -21,7 +21,3 @@ def unregister():
     meshcheck.unregister()
     heatmap.unregister()
     overlay.unregister()
-
-
-if __name__ == "__main__":
-    register()

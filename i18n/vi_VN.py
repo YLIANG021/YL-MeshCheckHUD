@@ -176,4 +176,9 @@ TRANSLATIONS = {
     ("*", 'Faces at or below this area are classified as dust faces'): 'Các mặt có diện tích nhỏ hơn hoặc bằng giá trị này được phân loại là mặt siêu nhỏ',
     ("*", 'Degenerate triangle epsilon used by needle detection'): 'Epsilon tam giác suy biến dùng để phát hiện tam giác mảnh',
     ("*", 'No Findings'): 'Không có vấn đề',
+    ("*", 'This check is disabled'): 'Kiểm tra này đang bị tắt',
+    ("*", 'No mesh object found'): 'Không tìm thấy đối tượng lưới',
+    ("*", 'Could not enter Edit Mode for the target object'): 'Không thể vào Chế độ Chỉnh sửa cho đối tượng đích',
+    ("*", 'Could not read the target mesh'): 'Không thể đọc lưới đích',
+    ("*", 'No matching mesh elements found'): 'Không tìm thấy phần tử lưới phù hợp',
 }

@@ -176,4 +176,9 @@ TRANSLATIONS = {
     ("*", 'No Findings'): '未发现问题',
     ("*", 'Realtime Check Triangle Limit'): '实时检查三角面阈值',
     ("*", 'In edit mode, active check overlay refresh stays realtime up to this triangle count and switches to debounced refresh above it'): '编辑模式下，活动检查叠加在不超过这个三角面数时保持实时刷新，超过后改为节流刷新',
+    ("*", 'This check is disabled'): '此检查已禁用',
+    ("*", 'No mesh object found'): '未找到网格物体',
+    ("*", 'Could not enter Edit Mode for the target object'): '无法进入目标物体的编辑模式',
+    ("*", 'Could not read the target mesh'): '无法读取目标网格',
+    ("*", 'No matching mesh elements found'): '未找到匹配的网格元素',
 }

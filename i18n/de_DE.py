@@ -176,4 +176,9 @@ TRANSLATIONS = {
     ('*', 'Faces at or below this area are classified as dust faces'): 'Flächen mit dieser oder geringeren Fläche werden als Kleinstflächen klassifiziert',
     ('*', 'Degenerate triangle epsilon used by needle detection'): 'Epsilon für degenerierte Dreiecke bei der Erkennung von Nadel-Dreiecken',
     ('*', 'No Findings'): 'Keine Probleme',
+    ('*', 'This check is disabled'): 'Diese Pruefung ist deaktiviert',
+    ('*', 'No mesh object found'): 'Kein Mesh-Objekt gefunden',
+    ('*', 'Could not enter Edit Mode for the target object'): 'Der Bearbeitungsmodus fuer das Zielobjekt konnte nicht aktiviert werden',
+    ('*', 'Could not read the target mesh'): 'Ziel-Mesh konnte nicht gelesen werden',
+    ('*', 'No matching mesh elements found'): 'Keine passenden Mesh-Elemente gefunden',
 }

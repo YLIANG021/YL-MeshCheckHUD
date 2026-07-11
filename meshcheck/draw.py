@@ -15,8 +15,8 @@ from .core.limits import (
 from .core.results import (
     get_active_check_object_name,
     get_active_check_overlay_data,
-    get_edit_mode_active_check_overlay_data,
 )
+from .core.overlay import get_edit_mode_active_check_overlay_data
 from .core.runtime import is_meshcheck_owner_context
 
 LINE_SHADER = None

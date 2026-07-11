@@ -2,21 +2,20 @@ import bpy
 
 from .draw import draw_callback_px
 from .logic import (
+    capture_heatmap_session_state,
     clear_heatmap,
     has_preview_refresh_signature_changed,
     is_heatmap_active,
     refresh_heatmap,
-    scene_needs_cleanup,
+    restore_heatmap_session_state,
+    _scene_pointer,
     sync_heatmap_display_for_mode,
 )
 
 
 DRAW_HANDLER_PIXEL = None
 HEATMAP_UPDATE_INTERVAL = 0.07
-
-
-def _cleanup_handlers():
-    return getattr(bpy.app.handlers, "exit_pre", None)
+SAVE_SESSION_SNAPSHOTS = {}
 
 
 def refresh_active_heatmap():
@@ -58,15 +57,37 @@ def sync_heatmap_update_timer_state(context=None):
         unregister_heatmap_update_timer()
 
 
+def _register_save_handlers():
+    if on_save_pre not in bpy.app.handlers.save_pre:
+        bpy.app.handlers.save_pre.append(on_save_pre)
+    if on_save_post not in bpy.app.handlers.save_post:
+        bpy.app.handlers.save_post.append(on_save_post)
+
+
+def _unregister_save_handlers():
+    if on_save_pre in bpy.app.handlers.save_pre:
+        bpy.app.handlers.save_pre.remove(on_save_pre)
+    if on_save_post in bpy.app.handlers.save_post:
+        bpy.app.handlers.save_post.remove(on_save_post)
+    SAVE_SESSION_SNAPSHOTS.clear()
+
+
+def sync_heatmap_save_handler_state(context=None):
+    if context is None:
+        context = bpy.context
+
+    if context is not None and is_heatmap_active(context):
+        _register_save_handlers()
+    else:
+        _unregister_save_handlers()
+
+
 def process_heatmap_update():
     context = bpy.context
     if context is None:
         return None
 
-    scene = getattr(context, "scene", None)
     if not is_heatmap_active(context):
-        if scene_needs_cleanup(scene):
-            clear_heatmap(context)
         return None
 
     refresh_active_heatmap()
@@ -76,16 +97,33 @@ def process_heatmap_update():
 
 
 @bpy.app.handlers.persistent
-def on_exit_pre(dummy=None):
+def on_save_pre(dummy=None):
     del dummy
+    SAVE_SESSION_SNAPSHOTS.clear()
 
     context = bpy.context
-    scene = getattr(context, "scene", None) if context is not None else None
-    if scene is None:
+    snapshot = capture_heatmap_session_state(context)
+    if snapshot is None:
+        sync_heatmap_save_handler_state(context)
         return
 
-    if scene_needs_cleanup(scene):
-        clear_heatmap(context)
+    SAVE_SESSION_SNAPSHOTS[_scene_pointer(context.scene)] = snapshot
+    # Keep the save callbacks until save_post restores this live session.
+    clear_heatmap(context, preserve_save_handlers=True)
+
+
+@bpy.app.handlers.persistent
+def on_save_post(dummy=None):
+    del dummy
+    context = bpy.context
+    scene = getattr(context, "scene", None) if context is not None else None
+    if scene is not None:
+        restore_heatmap_session_state(
+            context,
+            SAVE_SESSION_SNAPSHOTS.get(_scene_pointer(scene)),
+        )
+    SAVE_SESSION_SNAPSHOTS.clear()
+    sync_heatmap_save_handler_state(context)
 
 
 def register_handlers():
@@ -99,10 +137,6 @@ def register_handlers():
             "POST_PIXEL",
         )
 
-    cleanup_handlers = _cleanup_handlers()
-    if cleanup_handlers is not None and on_exit_pre not in cleanup_handlers:
-        cleanup_handlers.append(on_exit_pre)
-
     sync_heatmap_update_timer_state()
 
 
@@ -115,6 +149,4 @@ def unregister_handlers():
 
     unregister_heatmap_update_timer()
 
-    cleanup_handlers = _cleanup_handlers()
-    if cleanup_handlers is not None and on_exit_pre in cleanup_handlers:
-        cleanup_handlers.remove(on_exit_pre)
+    _unregister_save_handlers()

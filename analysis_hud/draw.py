@@ -49,7 +49,7 @@ def _measure_items(font_id, font_size, items):
     return widths, total_width, line_height
 
 
-def _resolve_position(region, prefs, total_width, total_height, pad):
+def _resolve_position(region, prefs, total_width, pad):
     margin_x = prefs.ui_x_offset
     margin_y = prefs.ui_y_offset
     position = prefs.ui_position
@@ -88,7 +88,7 @@ def draw_callback_px():
     total_width = content_width
     total_height = line_height
     pad = 5.0 if getattr(prefs, "enable_background", True) else 0.0
-    x, y = _resolve_position(region, prefs, total_width, total_height, pad)
+    x, y = _resolve_position(region, prefs, total_width, pad)
     card_left = x - pad
     card_bottom = y - pad
     card_right = x + total_width + pad

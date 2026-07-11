@@ -1,5 +1,3 @@
-import bpy
-
 from ...heatmap.logic import is_heatmap_active, set_focus_object_name
 from ...mesh_metrics import get_evaluated_object_triangle_count
 from .config import (
@@ -14,7 +12,6 @@ from .overlay import (
     _build_edit_mode_overlay_payload,
     _get_matrix_signature,
     get_active_check_overlay_data as _get_active_check_overlay_data,
-    get_edit_mode_active_check_overlay_data,
 )
 from .runtime import (
     ACTIVE_OBJECT_SYNC_KEY,
@@ -120,6 +117,19 @@ def _get_meshcheck_refresh_signature(context, scope, mode="preview"):
                 check_inputs_signature,
             )
         entries.append((obj.name, int(is_visible), state_signature))
+
+    entries.sort(key=lambda item: item[0])
+    return "\n".join(repr(item) for item in entries)
+
+
+def _get_refresh_signature_from_states(objects, result_states):
+    entries = []
+    for obj in objects:
+        try:
+            is_visible = bool(obj.visible_get())
+        except Exception:
+            is_visible = False
+        entries.append((obj.name, int(is_visible), result_states.get(obj.name, ())))
 
     entries.sort(key=lambda item: item[0])
     return "\n".join(repr(item) for item in entries)
@@ -908,11 +918,12 @@ def run_check(context):
         _sort_check_results(results, settings)
         _sync_results_to_settings(context, results, mode="check")
         _store_check_result_states(scene, result_states)
-        scene[CHECK_REFRESH_SIGNATURE_KEY] = _get_meshcheck_refresh_signature(context, settings.scope, mode="check")
+        scene[CHECK_REFRESH_SIGNATURE_KEY] = _get_refresh_signature_from_states(objects, result_states)
         scene[CHECK_SCENE_DIRTY_KEY] = False
         invalidate_check_cache(context)
         _sync_meshcheck_depsgraph_handler(context)
-        return len(objects), sum(1 for item in results if item["has_findings"])
+        problem_count = sum(1 for item in results if item["has_findings"])
+        return len(objects), problem_count
     finally:
         if RUNNING_CHECK_KEY in scene:
             del scene[RUNNING_CHECK_KEY]

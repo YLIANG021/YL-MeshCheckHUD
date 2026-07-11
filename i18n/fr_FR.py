@@ -176,4 +176,9 @@ TRANSLATIONS = {
     ('*', 'Faces at or below this area are classified as dust faces'): 'Les faces dont l’aire est inférieure ou égale à cette valeur sont classées comme faces minuscules',
     ('*', 'Degenerate triangle epsilon used by needle detection'): 'Epsilon de triangle dégénéré utilisé pour détecter les triangles effilés',
     ('*', 'No Findings'): 'Aucune anomalie',
+    ('*', 'This check is disabled'): 'Cette vérification est désactivée',
+    ('*', 'No mesh object found'): 'Aucun objet maillage trouvé',
+    ('*', 'Could not enter Edit Mode for the target object'): "Impossible de passer en mode Édition pour l'objet cible",
+    ('*', 'Could not read the target mesh'): 'Impossible de lire le maillage cible',
+    ('*', 'No matching mesh elements found'): 'Aucun élément de maillage correspondant trouvé',
 }

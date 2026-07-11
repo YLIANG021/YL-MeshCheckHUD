@@ -26,11 +26,46 @@ VIEWPORT_DISPLAY_STATE_KEY = "_yl_heatmap_viewport_display_states"
 MARKED_OBJECT_NAMES_KEY = "_yl_heatmap_marked_object_names"
 ACTIVE_SCENE_POINTERS = set()
 
+SCENE_PREVIEW_STATE_KEYS = (
+    ACTIVE_SCOPE_KEY,
+    SORTED_OBJECT_NAMES_KEY,
+    FOCUS_INDEX_KEY,
+    REFRESH_SIGNATURE_KEY,
+    COMPLEXITY_VALUES_KEY,
+    COMPLEXITY_TOTAL_KEY,
+    OBJECT_STATE_KEY,
+    SCOPE_OBJECT_NAMES_KEY,
+    OWNER_AREA_KEY,
+    OWNER_REGION_KEY,
+    MARKED_OBJECT_NAMES_KEY,
+)
+
+SAVED_PREVIEW_STATE_KEYS = (
+    *SCENE_PREVIEW_STATE_KEYS,
+    SHADING_TYPE_KEY,
+    SHADING_COLOR_KEY,
+    VIEWPORT_DISPLAY_STATE_KEY,
+)
+
 
 def _scene_pointer(scene):
     if scene is None:
         return 0
     return int(scene.as_pointer())
+
+
+def _copy_scene_property_value(value):
+    to_dict = getattr(value, "to_dict", None)
+    if callable(to_dict):
+        return to_dict()
+
+    to_list = getattr(value, "to_list", None)
+    if callable(to_list):
+        return to_list()
+
+    if isinstance(value, (list, tuple)):
+        return list(value)
+    return value
 
 
 def _get_view3d_shading(context):
@@ -223,60 +258,16 @@ def _restore_original_color(obj):
         del obj[MARK_KEY]
 
 
-def _restore_marked_object_display(obj):
-    if COLOR_KEY in obj:
-        try:
-            obj.color = tuple(obj[COLOR_KEY])
-        except Exception:
-            obj.color = (1.0, 1.0, 1.0, 1.0)
-
-
 def _clear_scene_preview_state(scene):
-    for key in (
-        ACTIVE_SCOPE_KEY,
-        SORTED_OBJECT_NAMES_KEY,
-        FOCUS_INDEX_KEY,
-        REFRESH_SIGNATURE_KEY,
-        COMPLEXITY_VALUES_KEY,
-        COMPLEXITY_TOTAL_KEY,
-        OBJECT_STATE_KEY,
-        SCOPE_OBJECT_NAMES_KEY,
-        OWNER_AREA_KEY,
-        OWNER_REGION_KEY,
-        MARKED_OBJECT_NAMES_KEY,
-    ):
+    for key in SCENE_PREVIEW_STATE_KEYS:
         if key in scene:
             del scene[key]
 
 
-def scene_needs_cleanup(scene):
+def has_saved_heatmap_state(scene):
     if scene is None:
         return False
-
-    scene_keys = (
-        ACTIVE_SCOPE_KEY,
-        SORTED_OBJECT_NAMES_KEY,
-        FOCUS_INDEX_KEY,
-        REFRESH_SIGNATURE_KEY,
-        COMPLEXITY_VALUES_KEY,
-        COMPLEXITY_TOTAL_KEY,
-        OBJECT_STATE_KEY,
-        SCOPE_OBJECT_NAMES_KEY,
-        OWNER_AREA_KEY,
-        OWNER_REGION_KEY,
-        SHADING_TYPE_KEY,
-        SHADING_COLOR_KEY,
-        VIEWPORT_DISPLAY_STATE_KEY,
-        MARKED_OBJECT_NAMES_KEY,
-    )
-    if any(key in scene for key in scene_keys):
-        return True
-
-    return any(
-        getattr(obj, "type", None) == 'MESH'
-        and (MARK_KEY in obj or COLOR_KEY in obj)
-        for obj in scene.objects
-    )
+    return any(key in scene for key in SAVED_PREVIEW_STATE_KEYS)
 
 
 def _iter_stored_marked_mesh_objects(context):
@@ -595,24 +586,6 @@ def set_focus_object_name(context, object_name):
     return False
 
 
-def sync_focused_object_selection(context):
-    if context.mode != 'OBJECT':
-        return False
-
-    focused = get_focused_object(context)
-    view_layer = getattr(context, "view_layer", None)
-    if focused is None or view_layer is None:
-        return False
-
-    for obj in view_layer.objects:
-        if obj.select_get():
-            obj.select_set(False)
-
-    focused.select_set(True)
-    view_layer.objects.active = focused
-    return True
-
-
 def is_heatmap_active(context, scope=None):
     if not is_heatmap_enabled():
         return False
@@ -714,14 +687,17 @@ def apply_heatmap(context, scope='ALL', precomputed_values=None, preserve_focus=
 
     scene[REFRESH_SIGNATURE_KEY] = _build_signature_from_states(current_states)
     _tag_view3d_redraw(context)
-    from .handlers import sync_heatmap_update_timer_state
+    from .handlers import (
+        sync_heatmap_save_handler_state,
+        sync_heatmap_update_timer_state,
+    )
 
     sync_heatmap_update_timer_state(context)
+    sync_heatmap_save_handler_state(context)
     return len(values)
 
 
-def clear_heatmap(context, scope=None):
-    del scope
+def clear_heatmap(context, preserve_save_handlers=False):
     targets = _iter_stored_marked_mesh_objects(context)
     for obj in targets:
         _restore_original_color(obj)
@@ -730,9 +706,94 @@ def clear_heatmap(context, scope=None):
     ACTIVE_SCENE_POINTERS.discard(_scene_pointer(context.scene))
     _restore_viewport_display(context)
     _tag_view3d_redraw(context)
-    from .handlers import sync_heatmap_update_timer_state
+    from .handlers import (
+        sync_heatmap_save_handler_state,
+        sync_heatmap_update_timer_state,
+    )
 
     sync_heatmap_update_timer_state(context)
+    if not preserve_save_handlers:
+        sync_heatmap_save_handler_state(context)
+
+
+def capture_heatmap_session_state(context):
+    """Capture an active preview so save handlers can restore this session."""
+    if context is None or not is_heatmap_active(context):
+        return None
+
+    scene = getattr(context, "scene", None)
+    if scene is None:
+        return None
+
+    objects = []
+    for obj in _iter_stored_marked_mesh_objects(context):
+        try:
+            original_color = list(obj.get(COLOR_KEY, obj.color))
+            displayed_color = list(obj.color)
+        except (ReferenceError, TypeError):
+            continue
+        objects.append((obj.name, original_color, displayed_color))
+
+    if not objects:
+        return None
+
+    scene_state = {
+        key: _copy_scene_property_value(scene[key])
+        for key in SCENE_PREVIEW_STATE_KEYS
+        if key in scene
+    }
+    return {
+        "scene_pointer": _scene_pointer(scene),
+        "scene_state": scene_state,
+        "objects": objects,
+    }
+
+
+def restore_heatmap_session_state(context, snapshot):
+    """Restore an in-memory preview after a clean .blend save completes."""
+    if context is None or not snapshot:
+        return False
+
+    scene = getattr(context, "scene", None)
+    if scene is None or snapshot.get("scene_pointer") != _scene_pointer(scene):
+        return False
+
+    objects = snapshot.get("objects") or []
+    if not objects:
+        return False
+
+    for key, value in (snapshot.get("scene_state") or {}).items():
+        scene[key] = value
+
+    _enable_object_color_display(context)
+    restored_count = 0
+    for object_name, original_color, displayed_color in objects:
+        obj = bpy.data.objects.get(object_name)
+        if not _safe_is_mesh_object(obj):
+            continue
+        try:
+            obj[COLOR_KEY] = original_color
+            obj[MARK_KEY] = True
+            obj.color = displayed_color
+            restored_count += 1
+        except (ReferenceError, TypeError):
+            continue
+
+    if restored_count == 0:
+        _clear_scene_preview_state(scene)
+        _restore_viewport_display(context)
+        return False
+
+    ACTIVE_SCENE_POINTERS.add(_scene_pointer(scene))
+    _tag_view3d_redraw(context)
+    from .handlers import (
+        sync_heatmap_save_handler_state,
+        sync_heatmap_update_timer_state,
+    )
+
+    sync_heatmap_update_timer_state(context)
+    sync_heatmap_save_handler_state(context)
+    return True
 
 
 def refresh_heatmap(context):

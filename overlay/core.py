@@ -310,10 +310,8 @@ def _has_unapplied_scale(obj):
     )
 
 
-def _count_mesh_triangles(mesh, high_poly_limit=DEFAULT_HIGH_POLY_FACE_LIMIT, simplify_high_poly=True):
+def _count_mesh_triangles(mesh):
     """Count triangles exactly, including meshes that contain n-gons."""
-    del high_poly_limit
-    del simplify_high_poly
     return count_mesh_triangles(mesh)
 
 
@@ -445,7 +443,7 @@ def update_data():
             if mesh is None or eval_obj is None:
                 continue
 
-            total_tris += _count_mesh_triangles(mesh, high_poly_limit=high_poly_limit, simplify_high_poly=True)
+            total_tris += _count_mesh_triangles(mesh)
 
             if is_single_object_mode or eval_obj.dimensions.length <= 0:
                 continue

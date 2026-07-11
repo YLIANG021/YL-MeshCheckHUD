@@ -176,6 +176,11 @@ MESSAGES = [
     "Faces at or below this area are classified as dust faces",
     "Degenerate triangle epsilon used by needle detection",
     "No Findings",
+    "This check is disabled",
+    "No mesh object found",
+    "Could not enter Edit Mode for the target object",
+    "Could not read the target mesh",
+    "No matching mesh elements found",
 ]
 
 TRANSLATIONS = {("*", message): message for message in MESSAGES}

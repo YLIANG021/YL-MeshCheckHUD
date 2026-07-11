@@ -91,6 +91,7 @@ def draw_check_detail(container, context, settings):
 
     body = container.column(align=True)
     is_edit_mode = getattr(context, "mode", "") == 'EDIT_MESH'
+    can_select_findings = getattr(context, "mode", "") in {'OBJECT', 'EDIT_MESH'}
     focused_check_id = getattr(settings, "focused_check_id", "") if is_edit_mode else ""
     visible_definitions = [
         definition
@@ -119,7 +120,7 @@ def draw_check_detail(container, context, settings):
         value_cell.alignment = 'RIGHT'
         value_cell.label(text=f"{count:,}" if enabled else "—")
 
-        if not is_edit_mode:
+        if not can_select_findings:
             continue
 
         button_cell = action_cell.row(align=True)

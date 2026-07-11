@@ -355,12 +355,6 @@ def _ensure_valid_check_sort(settings):
     return True
 
 
-def _update_active_check(self, context):
-    if _is_syncing(context):
-        return
-    tag_check_redraw(context)
-
-
 def _update_focused_check(self, context):
     del self
     tag_check_redraw(context)

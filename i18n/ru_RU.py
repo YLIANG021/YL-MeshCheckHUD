@@ -176,4 +176,9 @@ TRANSLATIONS = {
     ("*", 'Faces at or below this area are classified as dust faces'): 'Грани с площадью меньше или равной этому значению классифицируются как мелкие грани',
     ("*", 'Degenerate triangle epsilon used by needle detection'): 'Эпсилон вырожденного треугольника, используемый для поиска игольчатых треугольников',
     ("*", 'No Findings'): 'Проблем не найдено',
+    ("*", 'This check is disabled'): 'Эта проверка отключена',
+    ("*", 'No mesh object found'): 'Объект сетки не найден',
+    ("*", 'Could not enter Edit Mode for the target object'): 'Не удалось перейти в режим редактирования для целевого объекта',
+    ("*", 'Could not read the target mesh'): 'Не удалось прочитать целевую сетку',
+    ("*", 'No matching mesh elements found'): 'Соответствующие элементы сетки не найдены',
 }

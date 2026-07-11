@@ -176,4 +176,9 @@ TRANSLATIONS = {
     ("*", 'Faces at or below this area are classified as dust faces'): '面積小於或等於此值的面會被歸類為極小面',
     ("*", 'Degenerate triangle epsilon used by needle detection'): '狹長三角形檢測使用的退化三角形容差',
     ("*", 'No Findings'): '未發現問題',
+    ("*", 'This check is disabled'): '此檢查已停用',
+    ("*", 'No mesh object found'): '找不到網格物件',
+    ("*", 'Could not enter Edit Mode for the target object'): '無法進入目標物件的編輯模式',
+    ("*", 'Could not read the target mesh'): '無法讀取目標網格',
+    ("*", 'No matching mesh elements found'): '找不到符合的網格元素',
 }

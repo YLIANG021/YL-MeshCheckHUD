@@ -20,7 +20,6 @@ from .logic import (
 
 LINE_SHADER = None
 
-HIGHLIGHT_COLOR = (1.0, 0.62, 0.18, 0.95)
 FRAME_COLOR = (1.0, 0.72, 0.28, 0.95)
 TAG_BG_COLOR = (0.08, 0.08, 0.08)
 TAG_TEXT_COLOR = (1.0, 0.92, 0.72, 1.0)
@@ -58,16 +57,6 @@ def _draw_lines_2d(segments, color, line_width=LINE_WIDTH):
     shader.uniform_float("lineWidth", line_width)
     shader.uniform_float("color", color)
     batch.draw(shader)
-
-
-def _draw_rect_2d(left, bottom, right, top, color):
-    segments = [
-        (left, bottom), (right, bottom),
-        (right, bottom), (right, top),
-        (right, top), (left, top),
-        (left, top), (left, bottom),
-    ]
-    _draw_lines_2d(segments, color, line_width=1.2)
 
 
 def _get_screen_bounds(region, region_data, corners):

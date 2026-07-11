@@ -10,6 +10,7 @@ from .config import (
     get_visible_check_definitions,
     get_visible_check_ids,
 )
+from .overlay import get_edit_mode_active_check_overlay_data
 from .results import (
     clear_check_results,
     clear_preview_results,
@@ -17,7 +18,6 @@ from .results import (
     get_active_check_object_name,
     get_active_check_overlay_data,
     get_active_preview_object_name,
-    get_edit_mode_active_check_overlay_data,
     get_preview_tris_values,
     get_stored_refresh_signature,
     has_refresh_signature_changed,

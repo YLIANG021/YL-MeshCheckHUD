@@ -176,4 +176,9 @@ TRANSLATIONS = {
     ('*', 'Faces at or below this area are classified as dust faces'): '이 면적 이하의 면은 작은 면으로 분류됩니다',
     ('*', 'Degenerate triangle epsilon used by needle detection'): '가느다란 삼각형 검출에 사용하는 퇴화 삼각형 엡실론',
     ('*', 'No Findings'): '문제 없음',
+    ('*', 'This check is disabled'): '이 검사는 비활성화되어 있습니다',
+    ('*', 'No mesh object found'): '메시 오브젝트를 찾을 수 없습니다',
+    ('*', 'Could not enter Edit Mode for the target object'): '대상 오브젝트의 편집 모드로 전환할 수 없습니다',
+    ('*', 'Could not read the target mesh'): '대상 메시를 읽을 수 없습니다',
+    ('*', 'No matching mesh elements found'): '일치하는 메시 요소를 찾을 수 없습니다',
 }

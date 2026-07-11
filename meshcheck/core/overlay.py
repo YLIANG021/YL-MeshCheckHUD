@@ -68,25 +68,6 @@ def _transform_edit_point_payload_fast(matrix_world, normal_matrix, coord, norma
     }
 
 
-def _transform_edit_segment_payload_fast(matrix_world, normal_matrix, start, end, start_normal, end_normal):
-    try:
-        start_point = matrix_world @ Vector(start)
-        end_point = matrix_world @ Vector(end)
-    except Exception:
-        start_point = Vector(start)
-        end_point = Vector(end)
-
-    start_n = _transform_edit_normal_payload_fast(normal_matrix, start_normal)
-    end_n = _transform_edit_normal_payload_fast(normal_matrix, end_normal)
-
-    return {
-        "start": start_point,
-        "end": end_point,
-        "start_normal": start_n,
-        "end_normal": end_n,
-    }
-
-
 def _transform_edit_edge_payload_fast(matrix_world, normal_matrix, edge):
     start_vert, end_vert = edge.verts
     return {

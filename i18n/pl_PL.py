@@ -176,4 +176,9 @@ TRANSLATIONS = {
     ('*', 'Faces at or below this area are classified as dust faces'): 'Ściany o polu równym lub mniejszym od tej wartości są klasyfikowane jako małe ściany',
     ('*', 'Degenerate triangle epsilon used by needle detection'): 'Epsilon zdegenerowanego trójkąta używany przy wykrywaniu smukłych trójkątów',
     ('*', 'No Findings'): 'Brak problemów',
+    ('*', 'This check is disabled'): 'To sprawdzenie jest wyłączone',
+    ('*', 'No mesh object found'): 'Nie znaleziono obiektu siatki',
+    ('*', 'Could not enter Edit Mode for the target object'): 'Nie można było przejść do trybu edycji dla obiektu docelowego',
+    ('*', 'Could not read the target mesh'): 'Nie można było odczytać siatki docelowej',
+    ('*', 'No matching mesh elements found'): 'Nie znaleziono pasujących elementów siatki',
 }

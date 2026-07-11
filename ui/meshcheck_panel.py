@@ -314,7 +314,6 @@ def _draw_advanced_settings(container, settings):
         for prop_name in setting_props:
             settings_grid.row().prop(settings, prop_name)
 
-
 def _check_value(item, column_id, enabled=True):
     if not enabled:
         return "—"
@@ -448,11 +447,10 @@ class YLOMNIHUD_PT_meshcheck(bpy.types.Panel):
                 icon='XRAY',
                 toggle=True,
             )
-            if len(enabled_modes) == 1 and effective_mode == 'CHECK':
+            if check_object_list_toggle_enabled and len(enabled_modes) == 1 and effective_mode == 'CHECK':
                 _draw_check_object_list_toggle(
                     action_row,
                     check_settings,
-                    enabled=check_object_list_toggle_enabled,
                 )
 
         if len(enabled_modes) > 1:
@@ -477,11 +475,8 @@ class YLOMNIHUD_PT_meshcheck(bpy.types.Panel):
                 'CHECK',
                 text=translate("Check"),
             )
-            _draw_check_object_list_toggle(
-                check_mode_group,
-                check_settings,
-                enabled=check_object_list_toggle_enabled,
-            )
+            if check_object_list_toggle_enabled:
+                _draw_check_object_list_toggle(check_mode_group, check_settings)
 
         if not hud_active:
             return
