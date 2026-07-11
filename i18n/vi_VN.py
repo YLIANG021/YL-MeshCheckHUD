@@ -6,6 +6,7 @@ TRANSLATIONS = {
     ("*", 'Check'): 'Kiểm tra',
     ("*", 'Heatmap Results'): 'Kết quả bản đồ nhiệt',
     ("*", 'Check Results'): 'Kết quả kiểm tra',
+    ("*", 'Selected: {check_name}'): 'Đã chọn: {check_name}',
     ("*", 'Enable HUD to generate results.'): 'Bật HUD để xem kết quả.',
     ("*", 'Advanced'): 'Nâng cao',
     ("*", 'Check Settings'): 'Cài đặt kiểm tra',

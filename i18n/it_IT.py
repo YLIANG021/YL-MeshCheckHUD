@@ -6,6 +6,7 @@ TRANSLATIONS = {
     ('*', 'Check'): 'Verifica',
     ('*', 'Heatmap Results'): 'Risultati mappa di calore',
     ('*', 'Check Results'): 'Risultati verifica',
+    ('*', 'Selected: {check_name}'): 'Selezionato: {check_name}',
     ('*', 'Enable HUD to generate results.'): 'Attiva HUD per generare risultati.',
     ('*', 'Advanced'): 'Avanzate',
     ('*', 'Check Settings'): 'Impostazioni verifica',

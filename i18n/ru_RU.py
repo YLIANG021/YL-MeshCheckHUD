@@ -6,6 +6,7 @@ TRANSLATIONS = {
     ("*", 'Check'): 'Проверка',
     ("*", 'Heatmap Results'): 'Результаты тепловой карты',
     ("*", 'Check Results'): 'Результаты проверки',
+    ("*", 'Selected: {check_name}'): 'Выбрано: {check_name}',
     ("*", 'Enable HUD to generate results.'): 'Включите HUD для генерации результатов.',
     ("*", 'Advanced'): 'Дополнительно',
     ("*", 'Check Settings'): 'Параметры проверки',

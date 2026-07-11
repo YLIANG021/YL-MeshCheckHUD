@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "yl_meshcheckhud"
-version = "1.1.0"
+version = "1.2.0"
 name = "YL MeshCheckHUD"
 tagline = "Mesh check, heatmap, and live HUD tools for Blender"
 maintainer = "YLIANG"

@@ -6,6 +6,7 @@ MESSAGES = [
     "Check",
     "Heatmap Results",
     "Check Results",
+    "Selected: {check_name}",
     "Enable HUD to generate results.",
     "Advanced",
     "Check Settings",

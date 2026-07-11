@@ -501,7 +501,15 @@ class YLOMNIHUD_PT_meshcheck(bpy.types.Panel):
             box = layout.box()
             is_check_detail = should_draw_check_detail(context, check_settings)
             if is_check_detail:
-                box.label(text=get_check_detail_title(context), translate=False)
+                is_focused_check = (
+                    getattr(context, "mode", "") == 'EDIT_MESH'
+                    and bool(getattr(check_settings, "focused_check_id", ""))
+                )
+                box.label(
+                    text=get_check_detail_title(context, check_settings),
+                    icon='KEYTYPE_BREAKDOWN_VEC' if is_focused_check else 'NONE',
+                    translate=False,
+                )
             else:
                 box.label(text=translate("Check Results"))
                 _draw_check_picker(box, check_settings)

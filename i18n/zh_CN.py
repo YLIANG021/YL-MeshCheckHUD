@@ -6,6 +6,7 @@ TRANSLATIONS = {
     ("*", 'Check'): '检查',
     ("*", 'Heatmap Results'): '热力图结果',
     ("*", 'Check Results'): '检查结果',
+    ("*", 'Selected: {check_name}'): '已选择：{check_name}',
     ("*", 'Enable HUD to generate results.'): '启用 HUD 以生成结果。',
     ("*", 'Advanced'): '高级',
     ("*", 'Check Settings'): '检查设置',

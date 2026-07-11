@@ -19,9 +19,17 @@ def should_draw_check_detail(context, settings):
     )
 
 
-def get_check_detail_title(context):
+def get_check_detail_title(context, settings):
     object_name = _active_mesh_name(context)
     title = translate("Check Results")
+    focused_check_id = getattr(settings, "focused_check_id", "")
+    if getattr(context, "mode", "") == 'EDIT_MESH' and focused_check_id:
+        for definition in CHECK_DEFINITIONS:
+            if definition["id"] == focused_check_id:
+                title = translate("Selected: {check_name}").format(
+                    check_name=translate(definition["label"]),
+                )
+                break
     if not object_name:
         return title
     return f"{object_name} \N{MIDDLE DOT} {title}"
