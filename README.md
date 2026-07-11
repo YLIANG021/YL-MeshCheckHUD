@@ -35,18 +35,29 @@ It displays common topology issues directly on the model and shows the count of 
 
 You can fix the model while watching the results update, without manually refreshing the check.
 
-Supported checks:
+### Supported Checks
 
 - Ngons
 - Overlapping vertices
 - Loose vertices
 - Needle triangles
 - Tiny faces
+- Triangle faces *(New in v1.2.0)*
 - Poles
 - Non-manifold edges
-- Missing sharp edges
+- Sharp edges
 
 <img width="800" height="500" alt="Realtime fix" src="https://github.com/user-attachments/assets/dd29aeb8-6a5f-47aa-a5d1-8e0fb1f08ca4" />
+
+---
+
+## Check Result Selection: Select Problem Elements Directly *(New in v1.2.0)*
+
+**Check Result Selection** lets you select the mesh elements related to a check result with one click.
+
+Click the selection button next to a check item to select the corresponding problematic vertices, edges, or faces. It works in both Object Mode and Edit Mode, making it easier to locate and fix the reported issue.
+
+<img width="812" height="540" alt="7月11日" src="https://github.com/user-attachments/assets/835f3b74-d12f-4c74-a36b-c20d16e1d86b" />
 
 ---
 
@@ -101,4 +112,4 @@ The add-on includes three main tools:
 
 ## License
 
-GNU General Public License v3.0
+GNU General Public License v3.0 or later
